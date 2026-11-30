@@ -1,0 +1,6 @@
+# Dependencias compatibles con toda la rama Python 3 (3.0 - 3.14+)
+# pip selecciona automáticamente la versión compilada adecuada para tu versión de Python 3.
+numpy; python_version >= '3.0'
+pandas; python_version >= '3.0'
+mysql-connector-python; python_version >= '3.0'
+openpyxl; python_version >= '3.0'

@@ -1,0 +1,375 @@
+================================================================================
+GUIA DE EXPOSICION, ARGUMENTACION SQL Y MEJORAS FUTURAS DEL PROYECTO
+Proyecto: sistema_horarios_pro (MySQL 8.4 LTS + Cliente Visual Python Tkinter)
+Autor: Ruben Burgues Torres
+================================================================================
+
+Este documento esta redactado para poder abrirse en el Bloc de notas de Windows
+y servir como guion de defensa ante un tribunal tecnico o de empresa.
+
+
+================================================================================
+1. IDEA CENTRAL PARA LA EXPOSICION: "EL CEREBRO ES 100% SQL; PYTHON ES EL ESCAPARATE"
+================================================================================
+
+Cuando expongas este proyecto debes dejar clarisimo desde el primer minuto cual
+es el reparto real de responsabilidades:
+
+  1) MySQL 8.4 (03_sistema_horarios_pro.sql) contiene EL 100% DE LA LOGICA:
+     - Diseno normalizado en 3FN con 17 tablas (14 entidades + 3 intermedias N:M).
+     - Identificadores diarios compartidos id_horario e id_fichaje (YYYYMMDD)
+       con clave primaria compuesta (id_horario, id_empleado) y
+       (id_fichaje, id_empleado), mas FK compuesta en fichaje.
+     - 12 Triggers en tiempo real (rotacion, horario, fichaje, acceso RFID
+       con paso universal ACCESO_ADMIN para administradores, excepciones de
+       RR.HH./encargados, bajas/ausencias y alta de sesion).
+     - 3 Funciones UDF (fn_obtener_depto_rotacion, fn_porcentaje_accesos_permitidos,
+       fn_horas_trabajadas).
+     - 11 Procedimientos Almacenados ACID (generacion L-V el dia 1 a las 00:00,
+       recolocacion sin repetir puesto ni entre fin de mes y dia 1, gestion de
+       bajas/traslados con limpieza de matriz y turnos futuros, nomina mensual,
+       login verificado SHA-256 + salt anti-inyeccion SQL).
+     - 2 Eventos programados (evt_generar_horario_dia_1 y evt_mantenimiento_diario_sistema).
+     - 12 Vistas (diccionario, huecos L-V con CTE recursiva, matriz 9 puestos
+       solo activos v_matriz_puestos_plano, historial >= 1 ano v_historial_horarios,
+       historico laboral v_historico_trabajadores, 4 vistas v_usuario_* y
+       v_resumen_sueldo_mensual).
+     - Seguridad DCL de minimo privilegio ('administrador' -> admin_rrhh y
+       'usuario' -> empleado_terminal sin SELECT directo a usuario_sesion).
+
+  2) Python (08_gestor_horarios_pandas_numpy.py) ES LA MANERA GRAFICA DE ENSENAR SQL:
+     - En una exposicion es muy frio ensenar 3.300 lineas de texto plano o una
+       consola negra ejecutando SELECT tras SELECT.
+     - El programa Python NO sustituye a la base de datos: al conectarse a MySQL,
+       se limita a ejecutar SELECT sobre las vistas, invocar los CALL sp_* con
+       parametros seguros (%s) para evitar inyeccion SQL, lanzar INSERT/UPDATE
+       reglados (ausencias, autorizaciones, editor de tabla con ID ineditable)
+       y pintar en colores lo que el propio motor MySQL decide.
+     - Incluso incorpora el "Modo Explicacion SQL", que muestra arriba en cada
+       pestana exactamente que tablas, triggers, vistas y procedimientos de
+       MySQL estan trabajando detras de cada clic.
+
+
+================================================================================
+2. QUE RESPONDER EN DIRECTO SI PREGUNTAN POR BAJAS, TRASLADOS, HISTORIALES Y ADMIN
+================================================================================
+
+Pregunta tipica A: "Si doy de baja a un trabajador o lo cambio de sucursal, ¿que
+pasa con la matriz, con el horario y con los historicos?"
+Respuesta exacta apoyada en sp_gestionar_baja_o_traslado:
+  1) CONTRATO E HISTORICO DE TRABAJADORES (contrato_empresa + v_historico_trabajadores):
+     Se cierra su contrato 'ACTIVO' poniendo fecha_baja = CURDATE() y
+     motivo_baja ('DESPIDO', 'BAJA_VOLUNTARIA' o 'TRASLADO_SUCURSAL'). Ese cierre
+     pasa a verse al instante en la pestana 3 -> subpestana "Historico de
+     Trabajadores" (vista v_historico_trabajadores). Si fue traslado, se abre un
+     nuevo contrato 'ACTIVO' en la sucursal destino conservando fecha_registro
+     (su antiguedad en el grupo no se pierde).
+  2) MATRIZ DE PUESTOS (permiso_departamento + v_matriz_puestos_plano):
+     MySQL desactiva todos sus permisos (puede_trabajar = FALSE) en la sucursal
+     que abandona. Como v_matriz_puestos_plano filtra solo contratos 'ACTIVO' de
+     la Sucursal 1, en una baja o traslado desde Madrid el trabajador desaparece
+     de la matriz de Madrid. Si fue traslado a otra sucursal con departamentos,
+     MySQL le inicializa alli su matriz destino (hasta 4 puestos iniciales).
+  3) HORARIO ACTUAL, RECOLOCACION E HISTORICO DE HORARIOS (horario + v_historial_horarios):
+     - Todos los turnos PASADOS ya trabajados se conservan intactos por imperativo
+       legal de registro de jornada; cuando cumplen 1 ano desde su fecha, el
+       trigger/evento los marca en_historial = TRUE y pasan a la Pestana 2
+       ("Historial (1 Ano)" -> v_historial_horarios).
+     - En los turnos FUTUROS (fecha >= CURDATE()), sp_gestionar_baja_o_traslado
+       los recorre con un cursor: si por algun motivo ya tenian fichaje pasa a
+       'AUSENTE', si no lo tenian elimina el turno futuro, y si esa seccion se
+       queda con 0 operarios activos, recoloca automaticamente ('RECOLOCADO')
+       a otro trabajador cualificado de la matriz sin repetir dos dias seguidos.
+
+Pregunta tipica B: "Por que el Admin RR.HH. (ID 24) no distorsiona los 23 operarios?"
+Respuesta:
+  Porque esta contratado en la sucursal 16 (Sede Corporativa Toledo) mientras
+  los 23 operarios estan en la sucursal 1 (Fabrica Principal Madrid). Asi
+  v_matriz_puestos_plano, la rotacion de octubre y las nominas de fabrica siguen
+  exactas con los 23 puestos, pero existe un empleado real con rol_app = 'ADMIN'
+  capaz de firmar autorizaciones como RR.HH. y abrir TODAS las puertas del plano
+  en acceso_zona con origen = 'ACCESO_ADMIN'.
+
+Pregunta tipica C: "Si hoy es 30 de noviembre, ¿manana 1 de diciembre creara el SQL
+el nuevo horario automaticamente?"
+Respuesta tecnica precisa:
+  SI, siempre que el servicio MySQL este encendido a las 00:00:00 del dia
+  2026-12-01 con `event_scheduler = ON` (el script lo activa con
+  `SET GLOBAL event_scheduler = ON` y el programa Python tambien lo reactiva al
+  conectar). El evento `evt_generar_horario_dia_1` tiene programado:
+    STARTS TIMESTAMP(DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), '00:00:00')
+  y al dispararse ejecuta `CALL sp_generar_horario_mes_completo(v_id_empresa, 2026, 12)`
+  generando los dias laborables L-V de diciembre (31 dias, saltando findes y sin
+  repetir respecto al ultimo dia laborable previo).
+  OJO EN PC LOCAL: Si el ordenador esta apagado a las 00:00:00, el Event Scheduler
+  de MySQL NO ejecuta eventos perdidos de forma retroactiva; en ese caso basta con
+  pulsar en Python "Generar Mes L-V (00:00 Dia 1)" o ejecutar en Workbench:
+    CALL sp_generar_horario_mes_completo(1, 2026, 12);
+
+Nota sobre el destinatario del sistema:
+  Esta aplicacion esta disenada para administrar y asistir a los ENCARGADOS DE
+  CADA ZONA de la fabrica y al departamento de RR.HH. (gestion de cobertura,
+  recolocaciones, matriz PRL, autorizaciones de salas y nominas), mientras los
+  operarios acceden a su Portal Personal aislado solo con sus vistas privadas.
+
+
+================================================================================
+3. MEJORAS FUTURAS ARGUMENTADAS PARA SQL (MYSQL 8.4 LTS)
+================================================================================
+
+Nota clave para el tribunal: estas mejoras no implican que el modelo este
+incompleto, sino demostrar criterio profesional de evolucion hacia un entorno
+corporativo real de alta carga y cumplimiento normativo.
+
+[SQL-01] Migrar el hash de contrasenas de SHA-256 + salt a KDF lenta (Argon2id o bcrypt)
+  - Situacion actual: usuario_sesion almacena SHA2(CONCAT(salt, pwd), 256)
+    calculado dentro de MySQL. Es seguro frente a lectura directa (el rol
+    'usuario' no tiene SELECT sobre usuario_sesion), pero SHA-256 esta disenado
+    para ser rapido (vulnerabilidad ante fuerza bruta offline si se filtrara un backup).
+  - Mejora SQL/Arquitectura: aplicar una funcion de derivacion lenta con factor
+    de coste (Argon2id o PBKDF2/bcrypt) mas un "pepper" almacenado fuera de la
+    BD, rotacion obligatoria cada 90 dias e historial para impedir reutilizar
+    las ultimas 5 claves.
+
+[SQL-02] Tabla inmutable de auditoria forense (audit_log) sobre cambios criticos
+  - Situacion actual: horario guarda id_departamento_anterior y contrato_empresa
+    guarda bajas/traslados, pero cambios directos sobre salario_historico,
+    nomina o permiso_departamento sobrescriben o cierran estados sin registro
+    de usuario de base de datos ni valores previos completos en JSON.
+  - Mejora: crear una tabla append-only `auditoria_sistema` con triggers
+    AFTER INSERT / AFTER UPDATE / AFTER DELETE que graben tabla, PK afectada,
+    JSON_OBJECT con valores OLD y NEW, `USER()`, `CONNECTION_ID()` y timestamp,
+    revocando UPDATE/DELETE sobre dicha tabla incluso para cuentas operativas.
+
+[SQL-03] Particionamiento fisico por rango anual (PARTITION BY RANGE) en horario, fichaje y acceso_zona
+  - Situacion actual: todas las jornadas activas y las historicas archivadas
+    (en_historial = TRUE) conviven en el mismo tablespace InnoDB de `horario`.
+    En una fabrica con 500 empleados, a 5 anos vista `fichaje` y `acceso_zona`
+    superan millones de filas.
+  - Mejora SQL: particionar `horario`, `fichaje` y `acceso_zona` por anio
+    (RANGE(YEAR(fecha)) o sub-rangos de id_horario = YYYYMMDD), aprovechando
+    partition pruning del optimizador para que las consultas del mes actual y las
+    vistas de v_historial_horarios lean solo la particion correspondiente.
+
+[SQL-04] Calendario oficial de festivos nacionales, autonomicos y vacaciones
+  - Situacion actual: sp_generar_horario_mes_completo y v_huecos_sin_cubrir ya
+    excluyen sabados y domingos (WEEKDAY < 5), garantizando descansos semanales.
+  - Mejora SQL: incorporar una tabla `calendario_festivo(fecha PK, id_empresa,
+    ambito, descripcion)` y una tabla `vacaciones_aprobadas`, de modo que el
+    generador mensual L-V y la CTE recursiva de huecos salten tambien los
+    festivos locales/nacionales de cada sucursal o computen el recargo festivo.
+
+[SQL-05] Validacion automatica de descanso legal minimo de 12 horas entre turnos
+  - Situacion actual: el algoritmo prohíbe repetir el mismo departamento dos
+    dias laborables consecutivos (incluso en el salto de mes 30/31 -> dia 1).
+  - Mejora SQL (Cumplimiento Estatuto de los Trabajadores): anadir comprobacion
+    en sp_generar_horario_mes_completo y sp_cambiar_horario_sin_repetir para
+    impedir asignar turno de MANANA (06:00) a quien hizo turno de NOCHE (22:00
+    a 06:00) la víspera, garantizando >= 12 horas de descanso entre jornadas y
+    tope legal de 80 horas extra anuales en `trg_salida_fichaje_y_nomina`.
+
+[SQL-06] Invariantes temporales para impedir contratos o salarios vigentes duplicados
+  - Situacion actual: los procedimientos cuidan que solo haya un contrato
+    'ACTIVO' y un tramo salarial con fecha_fin IS NULL, pero una insercion manual
+    directa por SQL podria dejar dos filas abiertas a la vez.
+  - Mejora SQL: anadir columna generada virtual o triggers BEFORE INSERT /
+    BEFORE UPDATE en `contrato_empresa` y `salario_historico` que rechacen con
+    SIGNAL SQLSTATE '45000' cualquier segundo registro activo o solapado en fechas.
+
+[SQL-07] Ventana horaria y numero de usos en excepcion_acceso
+  - Situacion actual: `excepcion_acceso` valida `fecha_validez = v_fecha_acceso`,
+    por lo que una autorizacion sirve durante todo ese dia completo.
+  - Mejora SQL: ampliar `excepcion_acceso` con `hora_inicio TIME NULL`,
+    `hora_fin TIME NULL` y `usos_maximos TINYINT NULL` evaluados en
+    `trg_validar_acceso_zona` para acotar accesos sensibles (Calderas o
+    Laboratorio) a franjas exactas (ej. de 10:00 a 12:30).
+
+[SQL-08] Cifrado y minimizacion RGPD para datos personales (dni y vivienda)
+  - Situacion actual: los datos personales estan en claro en `empleado` y
+    protegidos unicamente por control de acceso DCL.
+  - Mejora SQL: habilitar Data-at-Rest Encryption (Transparent Data Encryption
+    de InnoDB en MySQL 8.4), restringir las columnas sensibles en vistas no
+    administrativas e implementar un evento anual que anonimice datos personales
+    de bajas tras cumplirse el periodo legal de custodia laboral (4-5 anos).
+
+[SQL-09] Optimizacion de consultas de cuadrante con EXPLAIN ANALYZE e indices covering
+  - Situacion actual: sp_generar_horario_mes_completo ejecuta subconsultas
+    correlacionadas para contar vacantes y detectar el ultimo dia laborable.
+  - Mejora SQL: auditar con `EXPLAIN ANALYZE`, anadir indices compuestos
+    especificos `(fecha, id_departamento, id_turno, estado)` y precalcular en
+    tablas temporales en memoria el ultimo puesto trabajado de la plantilla al
+    inicio del bucle mensual para reducir lecturas repetitivas O(N^2) a O(N).
+
+[SQL-10] Aislamiento real a nivel de sesion MySQL mediante usuario tecnico / session context
+  - Situacion actual: la vista privada v_usuario_* se filtra desde la app
+    pasando `id_empleado` parametrizado tras sp_verificar_login_usuario.
+  - Mejora SQL: asignar una variable de sesion firmada por el servidor o roles
+    activados con SET ROLE segun el empleado conectado para que las vistas
+    privadas filtren por identidad verificada en el propio motor MySQL,
+    impidiendo consultas transversales aunque alguien accediera por SQL directo.
+
+[SQL-11] Alta disponibilidad, Replica de Lectura y Backups Point-in-Time (PITR)
+  - Situacion actual: instancia unica en localhost con carga desde script.
+  - Mejora SQL/Operacion: activar Binary Log (`log_bin`) con backups nocturnos
+    consistentes (`mysqldump --single-transaction --routines --events --triggers`)
+    y una replica de solo lectura para lanzar los informes de nominas, Power BI
+    o consultas analiticas pesadas sin bloquear los fichajes en tiempo real.
+
+[SQL-12] Compensacion automatica de eventos si el servidor estuvo apagado a las 00:00
+  - Situacion actual: `evt_generar_horario_dia_1` corre el dia 1 a las 00:00:00;
+    si el PC o servidor estuvo apagado a medianoche, MySQL salta esa ejecucion.
+  - Mejora SQL: anadir una comprobacion idempotente dentro de
+    `evt_mantenimiento_diario_sistema` (o un evento horario) que verifique si
+    existen filas en `horario` para el mes en curso (`YEAR(CURDATE())`,
+    `MONTH(CURDATE())`) y, si faltan, invoque `sp_generar_horario_mes_completo`
+    automaticamente al encender el servidor.
+
+[SQL-13] Rol intermedio 'encargado_zona' con asignacion formal por departamento
+  - Situacion actual: existen 2 roles DCL ('administrador' y 'usuario'), donde
+    RR.HH. y encargados comparten el panel de administracion.
+  - Mejora SQL: crear una tabla N:M `encargado_departamento(id_empleado,
+    id_departamento, fecha_inicio, fecha_fin)` y un tercer rol DCL
+    `'encargado_zona'` con vistas filtradas para que cada encargado solo pueda
+    autorizar excepciones (`excepcion_acceso`), editar permisos PRL y ver
+    incidencias de las zonas asignadas a su cargo.
+
+[SQL-14] Sistema de alertas y notificaciones en BD para encargados de zona
+  - Situacion actual: las alertas de acceso `FUERA_DE_HORARIO` y las
+    recolocaciones quedan registradas en `acceso_zona` y `horario`, consultables
+    desde las vistas.
+  - Mejora SQL: anadir una tabla `alerta_encargado(id_alerta, id_departamento,
+    tipo_evento, mensaje, leida, fecha_creacion)` poblada automaticamente por
+    `trg_validar_acceso_zona` (cuando `permitido = FALSE`) y por
+    `sp_recolocar_rango_ausencia` (cuando una seccion queda sin sustituto).
+
+
+================================================================================
+4. MEJORAS FUTURAS ARGUMENTADAS PARA PYTHON (COMO ESCAPARATE VISUAL DEL SQL)
+================================================================================
+
+El programa Tkinter esta pensado como ventana grafica interactiva para ensenar
+que hace la base de datos SQL sin programar reglas duplicadas en Python. Estas
+mejoras reforzarian aun mas ese papel expositivo:
+
+[PY-01] Inspector en vivo de Triggers, Eventos y SPs dentro de la interfaz
+  - Que anadir: un panel lateral opcional ("Traza SQL en Vivo") que consulte
+    `SHOW TRIGGERS`, `SHOW PROCEDURE STATUS` y `SHOW EVENTS`, y que al pulsar
+    un boton (ej. "Dar de baja" o "Probar Entrada RFID") ilumine la sentencia
+    exacta enviada a MySQL, el trigger disparado y los registros afectados.
+  - Valor para la exposicion: demostraria graficamente al tribunal la ejecucion
+    real de triggers y procedimientos almacenados en el momento de cada accion.
+
+[PY-02] Plano interactivo real sobre la imagen 09_plano_fabrica_zonas.jpg
+  - Que anadir: dibujar en un Canvas Tkinter las 9 secciones y zonas comunes
+    encima del plano arquitectonico de la fabrica, coloreando cada sala en verde
+    (cubierta / CORRECTO / ACCESO_ADMIN) o rojo (hueco / INCORRECTO) al pulsar
+    un dia del calendario o al pasar la tarjeta en el Simulador RFID.
+  - Valor para la exposicion: convertiria los resultados de `v_huecos_sin_cubrir`
+    y `acceso_zona` en un gemelo digital visual de la planta fabril.
+
+[PY-03] Conexion real al SGBD diferenciada por credenciales MySQL (DCL demostrable)
+  - Que anadir: hoy la app permite entrar con la sesion de admin_rrhh o
+    empleado_terminal segun lo configurado en el login. Forzar que al iniciar
+    sesion un trabajador con rol 'USUARIO', la conexion subyacente utilice
+    exclusivamente el usuario MySQL `empleado_terminal` (rol 'usuario') en vez
+    de root/admin, incluso mostrando un boton de prueba controlada para
+    comprobar que `SELECT * FROM usuario_sesion` lanza el Error 1142 de MySQL.
+  - Valor para la exposicion: prueba empirica irrefutable de seguridad DCL.
+
+[PY-04] Exportacion corporativa en PDF de cuadrantes, historial laboral y nominas
+  - Que anadir: boton en Pestana 1 (Calendario), Pestana 2/3 (Historicos) y
+    Pestana 6 (Fichajes y Sueldo) para generar recibos salariales y cuadrantes
+    mensuales en PDF con cabecera de empresa e id_horario / id_fichaje, ademas
+    de exportacion iCalendar (.ics) en el Portal de Usuario.
+
+[PY-05] Graficos analiticos con Matplotlib leidos 100% desde las Vistas SQL
+  - Que anadir: reutilizando las vistas `v_resumen_sueldo_mensual`,
+    `v_matriz_puestos_plano` y `v_usuario_mis_accesos`, renderizar graficos de
+    barras (polivalencia por operario, horas extra por sucursal, tasa de accesos
+    CORRECTOS vs INCORRECTOS) sin calcular ninguna logica nueva en Python.
+
+[PY-06] Bateria automatica de pruebas (pytest) contra MySQL y Modo Demo
+  - Que anadir: archivo `tests/test_sql_integridad.py` que despliegue
+    `03_sistema_horarios_pro.sql` y verifique automaticamente: 0 turnos en
+    sabado/domingo, 0 repeticiones consecutivas L-V, archivado >= 1 ano en
+    `v_historial_horarios`, limpieza de matriz y turnos tras baja/traslado,
+    bloqueo al quinto login fallido y `ACCESO_ADMIN` en todas las salas.
+
+[PY-07] Gestion de pool de conexiones, reintentos y validacion UX de entradas
+  - Que anadir: selector de fechas con widget calendario visual (en lugar de
+    teclear AAAA-MM-DD manualmente), reconexion transparente ante timeout de
+    MySQL (`MySQLdb/mysql-connector` ping) y paginacion real con `LIMIT/OFFSET` en
+    el Editor Visual de Tablas si las tablas crecieran a decenas de miles de filas.
+
+[PY-08] Despliegue instantaneo con Docker Compose (MySQL 8.4 + Script + App)
+  - Que anadir: un `docker-compose.yml` que levante MySQL 8.4 cargando
+    automaticamente `03_sistema_horarios_pro.sql` en `/docker-entrypoint-initdb.d`,
+    garantizando que en cualquier aula o equipo de defensa la base de datos
+    funcione a la primera en menos de 30 segundos sin configurar Wamp/XAMPP.
+
+[PY-09] Vista especifica para Encargados de Zona y simulador en el Modo Explicacion
+  - Que anadir: una pestana "Resumen de Mi Zona" pensada para cada encargado
+    (mostrando cobertura de hoy, recolocaciones y alertas RFID de su seccion) y
+    un boton "Ejecutar ejemplo seguro" dentro del Modo Explicacion Interactivo
+    para demostrar en vivo el CRUD Python -> Trigger MySQL durante la defensa.
+
+[PY-10] Mejoras UX en el Portal de Usuario (justificante mensual y tema visual)
+  - Que anadir: boton "Descargar justificante mensual de fichajes y sueldo" en
+    PDF/CSV dentro del Portal Personal del trabajador, selector de tema
+    claro/oscuro y confirmacion visual instantanea al registrar entrada/salida.
+
+
+================================================================================
+5. GUION RECOMENDADO PARA EXPONER EN 10 MINUTOS (PASO A PASO EN VIVO)
+================================================================================
+
+Minuto 0:00 - 1:30 | Arquitectura y Diagrama E-R
+  - Abre `06_generador_diagrama_er.html` (y `09_plano_fabrica_zonas.jpg`):
+    explica las 17 tablas en 3FN (14 entidades + 3 N:M), los 6 bloques
+    funcionales, por que `horario` y `fichaje` llevan PK compuesta por dia
+    (YYYYMMDD) + empleado, y como se relaciona 1:1 `usuario_sesion`.
+
+Minuto 1:30 - 3:00 | Login Seguro Verificado en MySQL y Roles DCL
+  - Arranca `08_gestor_horarios_pandas_numpy.py`:
+    1) Explica el selector de perfil unico y entra primero como empleado
+       (`carlos.mendoza` / `Emp2026!`) para demostrar el Portal Aislado de Usuario
+       (solo sus 3 pestanas privadas, sus vistas `v_usuario_*` y sus anos de
+       antiguedad) y que nunca ve herramientas de administracion.
+    2) Cierra sesion y entra como Administrador activando "Modo Explicacion SQL"
+       para mostrar en la cabecera que tablas y objetos MySQL actuan en cada pantalla.
+
+Minuto 3:00 - 5:00 | Cuadrante L-V, Historial (>= 1 ano) y Matriz de Colores
+  - En Pestana 1 (Calendario): muestra Octubre 2026 L-V (sabados y domingos de
+    descanso, azul = asignado, amarillo = recolocado, rojo = ausente), la regla
+    de no repetir puesto con el cierre de septiembre ni al generar el mes 1 a
+    las 00:00 (`evt_generar_horario_dia_1`).
+  - En Pestana 2 (Historial >= 1 ano): ensena que ahi solo viven los horarios
+    archivados automaticamente al cumplir 1 ano (`2025-10-15`, `v_historial_horarios`).
+  - En Pestana 4 (Matriz): ensena el verde (SI) y rojo (NO) solo para activos.
+
+Minuto 5:00 - 7:00 | Demo fuerte: Empleados, Bajas/Traslados e Historico Laboral
+  - En Pestana 3 (Empleados / Bajas / Traslados):
+    1) Ensena la busqueda (ID/Nombre/DNI, sin exponer vivienda como criterio),
+       las subpestanas Plantilla Actual e Historico de Trabajadores.
+    2) Demuestra un traslado o baja: vuelve a Pestana 4 (Matriz) y Pestana 1
+       (Calendario) para probar en vivo como SQL actualiza la matriz, limpia o
+       recoloca turnos futuros y envia el contrato cerrado a `v_historico_trabajadores`.
+
+Minuto 7:00 - 8:30 | Pestana 5 (3 Subpestanas): Autorizaciones RR.HH. y Admin Total
+  - Subpestana 5.1: crea o edita una autorizacion firmada por
+    `24 - Administrador RR.HH.` con su explicacion guardada (mostrando que solo
+    `id_excepcion` queda bloqueado y el resto es editable).
+  - Subpestana 5.2 (Simulador RFID): prueba un trabajador normal sin turno
+    (`INCORRECTO` -> `FUERA_DE_HORARIO`), luego prueba el autorizado (`EXCEPCION_AUTORIZADA`),
+    y por ultimo pulsa "Seleccionar Admin RR.HH. (Acceso Total)" para demostrar
+    `ACCESO_ADMIN -> CORRECTO` en CUALQUIER sala del plano.
+  - Subpestana 5.3: filtra la auditoria completa por origen.
+
+Minuto 8:30 - 10:00 | Nomina Mensual y Editor Visual + SQL Libre + Mejoras
+  - Pestana 6: cambia el desplegable de mes (Agosto / Septiembre / Octubre) y
+    muestra el recalculo automatico en MySQL (+25% en minutos extra).
+  - Pestana 7: ensena el Editor Visual con filtro de Tablas/Vistas, insignias
+    visuales y campo ID estrictamente ineditable, y cierra ejecutando
+    `SELECT * FROM registros_tablas;` en la Consola SQL Libre junto con las 3
+    mejoras principales que propones de este bloc de notas.
+================================================================================

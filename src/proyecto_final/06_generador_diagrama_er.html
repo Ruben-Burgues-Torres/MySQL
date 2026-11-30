@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Proyecto Final BBDD: Sistema de Horarios, Rotación, Fichajes y Accesos</title>
+<style>
+  body {
+    background: #101010;
+    color: #ffffff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    text-align: center;
+    padding: 15px;
+    margin: 0;
+  }
+  .top-bar {
+    position: sticky;
+    top: 0;
+    background: #181818;
+    padding: 12px 20px;
+    z-index: 100;
+    border-bottom: 1px solid #333;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.7);
+  }
+  .btn {
+    background: #00e676;
+    color: #000000;
+    border: none;
+    padding: 11px 22px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn:hover { background: #00c853; }
+  .btn-secondary {
+    background: #2b2b2b;
+    color: #ffffff;
+    border: 1px solid #555;
+    padding: 10px 18px;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-secondary:hover { background: #3a3a3a; }
+  .card-box {
+    background: #141414;
+    margin: 15px auto;
+    padding: 12px;
+    border-radius: 8px;
+    max-width: 98vw;
+    overflow-x: auto;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.85);
+    border: 1px solid #2c2c2c;
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    border: 1px solid #333;
+    display: block;
+    margin: 0 auto;
+  }
+  canvas.zoomed {
+    width: 2600px;
+    max-width: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <button class="btn" onclick="dl()">⬇ Descargar 06_diagrama_entidad_relacion.png (Ultra-HD 4096×2560 px / 250+ DPI)</button>
+  <button class="btn-secondary" onclick="toggleZoom()">🔍 Alternar Zoom en Pantalla (Ajustar / Tamaño Real)</button>
+</div>
+
+<div class="card-box">
+  <canvas id="cv" width="4096" height="2560"></canvas>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+// Escala 2x sobre lienzo lógico de 2048x1280 => 4096x2560 píxeles reales (250+ DPI)
+const SCALE = 2;
+ctx.scale(SCALE, SCALE);
+
+const lines = [], shapes = [], cards = [];
+
+const L = (x1, y1, x2, y2, opts={}) => lines.push({pts:[[x1,y1],[x2,y2]], ...opts});
+const P = (pts, opts={}) => lines.push({pts, ...opts});
+const C = (x, y, txt) => cards.push({x, y, txt});
+const E = (x, y, txt, opts={}) => shapes.push({type:'E', x, y, txt, w:144, h:46, ...opts});
+const R = (x, y, txt, opts={}) => shapes.push({type:'R', x, y, txt, rx:66, ry:30, ...opts});
+const A = (x, y, txt, tx, ty, opts={}) => {
+  lines.push({pts:[[x,y],[tx,ty]], dash: !!opts.lineDash});
+  shapes.push({type:'A', x, y, txt, rx:62, ry:16, ...opts});
+};
+const Box = (x, y, w, h, title, items) => shapes.push({type:'B', x, y, w, h, title, items});
+
+// ============================================================================
+// 1. CONEXIONES ENTRE ENTIDADES Y RELACIONES (25 RELACIONES DEL SQL)
+// ============================================================================
+
+// 1. CONTIENE (CONTRATO_EMPRESA — EMPRESA | fk_contrato_empresa)
+L(236,204, 436,204, {dbl:true});
+L(436,204, 624,204);
+
+// 2. TIENE_DEPTO (EMPRESA — DEPARTAMENTO | fk_departamento_empresa)
+L(624,204, 872,204, {dbl:true});
+L(872,204, 1120,204, {dbl:true});
+
+// 3. POSEE_ZONA (EMPRESA — ZONA | fk_zona_empresa)
+P([[694,185],[694,85],[1510,85],[1510,204]]);
+L(1510,204, 1510,420, {dbl:true});
+
+// 4. ASOCIA_DEPTO (DEPARTAMENTO — ZONA | fk_zona_departamento NULLable para ZONA COMÚN)
+L(1192,204, 1365,280);
+L(1365,280, 1485,397);
+
+// 5. HIST_CONTRATO (CONTRATO_EMPRESA — EMPLEADO | fk_contrato_empleado)
+L(236,204, 304,330, {dbl:true});
+L(304,330, 500,610, {dbl:true});
+
+// 6. PAGA_NOM (EMPRESA — NOMINA | fk_nomina_empresa)
+L(610,227, 492,330);
+L(492,330, 236,444, {dbl:true});
+
+// 7. RECIBE_NOM (NOMINA — EMPLEADO | fk_nomina_empleado)
+L(236,444, 356,532, {dbl:true});
+L(356,532, 500,610);
+
+// 8. FICHA_EN (EMPRESA — FICHAJE | fk_fichaje_empresa)
+L(636,227, 648,385);
+P([[648,385],[648,780],[600,941]], {dbl:true});
+
+// 9. TIENE_AUSENCIA (AUSENCIA — EMPLEADO | fk_ausencia_empleado)
+L(226,666, 368,640, {dbl:true});
+L(368,640, 500,610);
+
+// 10. HIST_SALARIO (SALARIO_HISTORICO — EMPLEADO | fk_salario_empleado)
+L(226,910, 342,770, {dbl:true});
+L(342,770, 500,610, {dbl:true});
+
+// 11. PERMISO_DEPARTAMENTO (EMPLEADO — DEPARTAMENTO, N:M | tabla permiso_departamento)
+P([[545,587],[765,265]]);
+P([[765,265],[1065,204]]);
+
+// 12. CONTABILIZACION_ROTACION (EMPLEADO — DEPARTAMENTO, N:M | tabla contabilizacion_rotacion)
+L(585,610, 885,500);
+L(885,500, 1115,227);
+
+// 13. ASIGNA_HOR (EMPLEADO — HORARIO | fk_horario_empleado)
+L(528,610, 728,688);
+L(728,688, 916,764, {dbl:true});
+
+// 14. PLANIFICA (DEPARTAMENTO — HORARIO | fk_horario_departamento)
+L(1135,227, 1104,504);
+L(1104,504, 916,764, {dbl:true});
+
+// 15. NECESIDAD_TURNO (DEPARTAMENTO — TURNO, N:M | tabla necesidad_turno)
+L(1155,227, 1230,390);
+L(1230,390, 1210,584);
+
+// 16. EN_TURNO (HORARIO — TURNO | fk_horario_turno)
+L(916,764, 1076,676, {dbl:true});
+L(1076,676, 1210,584);
+
+// 17. REALIZA_FICH (EMPLEADO — FICHAJE | fk_fichaje_empleado)
+L(528,610, 532,792);
+L(532,792, 584,964, {dbl:true});
+
+// 18. VERIFICA_FICH (FICHAJE — HORARIO | fk_fichaje_horario compuesta (id_horario, id_empleado))
+L(584,964, 750,868);
+L(750,868, 916,764);
+
+// 19. SOLICITA_EXC (EMPLEADO — EXCEPCION_ACCESO | fk_excepcion_empleado)
+P([[580,633],[695,950],[810,950]]);
+L(810,950, 1056,1004, {dbl:true});
+
+// 20. AUTORIZA_EXC (EMPLEADO — EXCEPCION_ACCESO | fk_excepcion_autorizador)
+P([[498,633],[484,1075],[810,1075]]);
+L(810,1075, 1056,1004, {dbl:true});
+
+// 21. EXCEP_ZONA (EXCEPCION_ACCESO — ZONA | fk_excepcion_zona)
+L(1056,1004, 1350,752, {dbl:true});
+L(1350,752, 1510,420);
+
+// 22. JUSTIFICA (EXCEPCION_ACCESO — ACCESO_ZONA | fk_acceso_excepcion NULLable)
+L(1056,1004, 1252,1004);
+L(1252,1004, 1452,1004);
+
+// 23. SE_REGISTRA (ZONA — ACCESO_ZONA | fk_acceso_zona)
+L(1550,420, 1550,695);
+L(1550,695, 1480,1004, {dbl:true});
+
+// 24. ACCEDE_ZONA (EMPLEADO — ACCESO_ZONA | fk_acceso_empleado)
+P([[482,633],[458,880],[458,1175],[1056,1175]]);
+P([[1056,1175],[1452,1175],[1452,1004]], {dbl:true});
+
+// 25. TIENE_SESION (EMPLEADO — USUARIO_SESION, 1:1 | fk_usuario_sesion_empleado)
+P([[466,633],[438,870],[438,1155],[422,1155]]);
+L(302,1155, 268,1155, {dbl:true});
+
+// ============================================================================
+// 2. ATRIBUTOS POR ENTIDAD Y RELACIÓN (100% FIELES AL SCRIPT SQL MYSQL 8.4)
+// ============================================================================
+
+// 1. CONTRATO_EMPRESA (id_contrato, fecha_alta, fecha_baja, motivo_baja)
+A(88,148, 'id_contrato', 236,204, {ppk:true, rx:58});
+A(196,106, 'fecha_alta', 236,204, {rx:54});
+A(316,106, 'fecha_baja', 236,204, {rx:54});
+A(88,215, 'motivo_baja', 236,204, {rx:60});
+
+// 2. EMPRESA (id_empresa, nombre, cif [UNIQUE])
+A(496,112, 'id_empresa', 624,204, {pk:true, rx:56});
+A(610,106, 'nombre', 624,204, {rx:48});
+A(744,112, 'cif', 624,204, {pk:true, rx:44});
+
+// 3. DEPARTAMENTO (id_departamento, nombre, es_rotativo)
+A(990,112, 'id_departamento', 1120,204, {pk:true, rx:68});
+A(1130,108, 'nombre', 1120,204, {rx:48});
+A(1255,112, 'es_rotativo', 1120,204, {rx:56});
+
+// 4. NOMINA (id_nomina, anio, mes, importe_bruto)
+A(84,392, 'id_nomina', 236,444, {ppk:true, rx:54});
+A(84,432, 'anio', 236,444, {rx:46});
+A(84,472, 'mes', 236,444, {rx:46});
+A(92,515, 'importe_bruto', 236,444, {drv:true, rx:62});
+
+// 5. AUSENCIA (id_ausencia, tipo, fecha_inicio, fecha_fin, fecha_notificacion, porcentaje_cobro)
+A(86,574, 'id_ausencia', 226,666, {ppk:true, rx:58});
+A(86,612, 'fecha_inicio', 226,666, {rx:58});
+A(86,650, 'fecha_fin', 226,666, {rx:54});
+A(86,688, 'tipo', 226,666, {rx:44});
+A(86,728, 'fecha_notificacion', 226,666, {rx:72});
+A(226,752, 'porcentaje_cobro', 226,666, {rx:70});
+
+// 6. SALARIO_HISTORICO (id_salario, precio_hora, fecha_inicio, fecha_fin)
+A(86,855, 'id_salario', 226,910, {ppk:true, rx:54});
+A(86,897, 'precio_hora', 226,910, {rx:58});
+A(86,939, 'fecha_inicio', 226,910, {rx:58});
+A(226,982, 'fecha_fin', 226,910, {rx:54});
+
+// 7. EMPLEADO (id_empleado, dni [UNIQUE], nombre_completo, vivienda, fecha_registro)
+A(452,462, 'id_empleado', 528,610, {pk:true, rx:56});
+A(570,462, 'vivienda', 528,610, {rx:48});
+A(452,504, 'dni', 528,610, {pk:true, rx:42});
+A(570,504, 'nombre_completo', 528,610, {rx:68});
+A(570,546, 'fecha_registro', 528,610, {rx:60});
+
+// PERMISO_DEPARTAMENTO (puede_trabajar) & CONTABILIZACION_ROTACION (le_corresponde, veces_realizadas, completado_en_ciclo)
+A(865,355, 'puede_trabajar', 765,265, {rx:64});
+A(745,585, 'le_corresponde', 885,500, {rx:64});
+A(885,598, 'veces_realizadas', 885,500, {rx:68});
+A(1035,585, 'completado_en_ciclo', 885,500, {rx:76});
+
+// NECESIDAD_TURNO (empleados_necesarios)
+A(1400,390, 'empleados_necesarios', 1230,390, {rx:78});
+
+// 8. ZONA (id_zona, nombre_zona)
+A(1395,468, 'id_zona', 1510,420, {pk:true, rx:48});
+A(1395,508, 'nombre_zona', 1510,420, {rx:58});
+
+// 9. TURNO (id_turno, nombre_turno, hora_inicio, hora_fin)
+A(1355,555, 'id_turno', 1210,584, {pk:true, rx:48});
+A(1355,595, 'hora_inicio', 1210,584, {rx:54});
+A(1355,635, 'hora_fin', 1210,584, {rx:52});
+A(1210,652, 'nombre_turno', 1210,584, {rx:60});
+
+// 10. HORARIO (PK compuesta: id_horario [YYYYMMDD compartido por día] + id_empleado, id_departamento_anterior, fecha, estado, en_historial, fecha_envio_historial, fecha_asignacion, ultima_modificacion)
+A(880,662,  'fecha_asignacion', 916,764, {rx:66});
+A(880,700,  'ultima_modificacion', 916,764, {rx:74});
+A(1135,736, 'id_departamento_anterior', 916,764, {rx:88});
+A(1125,778, 'en_historial', 916,764, {rx:56});
+A(1135,820, 'fecha_envio_historial', 916,764, {rx:78});
+A(835,852,  'id_horario', 916,764, {ppk:true, rx:52});
+A(935,856,  'fecha', 916,764, {rx:42});
+A(1028,852, 'estado', 916,764, {rx:46});
+
+// 11. FICHAJE (PK compuesta: id_fichaje [YYYYMMDD compartido por día] + id_empleado, hora_entrada, hora_salida, minutos_extra)
+A(362,922, 'id_fichaje', 584,964, {ppk:true, rx:48});
+A(358,964, 'hora_entrada', 584,964, {rx:54});
+A(358,1006, 'hora_salida', 584,964, {rx:52});
+A(584,1036, 'minutos_extra', 584,964, {drv:true, rx:60});
+
+// 12. EXCEPCION_ACCESO (id_excepcion, tipo [explicación guardada], fecha_validez)
+A(965,916, 'id_excepcion', 1056,1004, {ppk:true, rx:58});
+A(1070,910, 'tipo', 1056,1004, {rx:38});
+A(1172,916, 'fecha_validez', 1056,1004, {rx:60});
+
+// 13. ACCESO_ZONA (id_acceso, fecha_hora, permitido, validacion_horario, origen)
+A(1338,1080, 'id_acceso', 1452,1004, {ppk:true, rx:52});
+A(1448,1084, 'fecha_hora', 1452,1004, {rx:54});
+A(1558,1076, 'permitido', 1452,1004, {rx:52});
+A(1590,1024, 'origen', 1452,1004, {rx:48});
+A(1558,1122, 'validacion_horario', 1452,1004, {drv:true, rx:72});
+
+// 14. USUARIO_SESION (id_usuario_sesion, username [UNIQUE], password_hash, salt, rol_app, activo, intentos_fallidos, bloqueado, ultimo_acceso, fecha_creacion)
+A(88,1072, 'id_usuario_sesion', 190,1155, {ppk:true, rx:72});
+A(218,1072, 'username', 190,1155, {pk:true, rx:48});
+A(338,1072, 'password_hash', 190,1155, {rx:60});
+A(56,1122, 'salt', 190,1155, {rx:32});
+A(58,1164, 'rol_app', 190,1155, {rx:40});
+A(54,1204, 'activo', 190,1155, {rx:36});
+A(162,1236, 'intentos_fallidos', 190,1155, {rx:66});
+A(290,1236, 'bloqueado', 190,1155, {rx:46});
+A(404,1236, 'ultimo_acceso', 190,1155, {rx:58});
+A(532,1236, 'fecha_creacion', 190,1155, {rx:60});
+
+// ============================================================================
+// 3. ENTIDADES (14 RECTÁNGULOS) Y RELACIONES (25 ROMBOS CON SU CARDINALIDAD)
+// ============================================================================
+
+E(236,204, 'CONTRATO_EMPRESA', {dbl:true, w:162});
+E(624,204, 'EMPRESA');
+E(1120,204, 'DEPARTAMENTO');
+E(236,444, 'NOMINA', {dbl:true});
+E(226,666, 'AUSENCIA', {dbl:true});
+E(226,910, 'SALARIO_HISTORICO', {dbl:true, w:162});
+E(528,610, 'EMPLEADO');
+E(584,964, 'FICHAJE', {dbl:true});
+E(916,764, 'HORARIO', {dbl:true});
+E(1210,584, 'TURNO', {w:125});
+E(1510,420, 'ZONA', {w:125});
+E(1056,1004, 'EXCEPCION_ACCESO', {dbl:true, w:162});
+E(1452,1004, 'ACCESO_ZONA', {dbl:true, w:150});
+E(190,1155, 'USUARIO_SESION', {dbl:true, w:156});
+
+// Rombos de relación con su cardinalidad total
+R(436,204, 'CONTIENE', {relType:'N:1', relPos:'top'});
+R(304,330, 'HIST_CONTRATO', {dbl:true, rx:74, relType:'N:1', relPos:'left'});
+R(492,330, 'PAGA_NOM', {relType:'1:N', relPos:'top-left'});
+R(648,385, 'FICHA_EN', {relType:'1:N', relPos:'left'});
+R(872,204, 'TIENE_DEPTO', {relType:'1:N', relPos:'top'});
+R(1510,204, 'POSEE_ZONA', {relType:'1:N', relPos:'right'});
+R(1365,280, 'ASOCIA_DEPTO', {rx:72, relType:'1:N', relPos:'top'});
+R(356,532, 'RECIBE_NOM', {dbl:true, relType:'N:1', relPos:'top-right'});
+R(368,640, 'TIENE_AUSENCIA', {dbl:true, rx:74, relType:'N:1', relPos:'top'});
+R(342,770, 'HIST_SALARIO', {dbl:true, rx:66, relType:'N:1', relPos:'top-left'});
+R(765,265, 'PERMISO_DEPARTAMENTO', {rx:98, relType:'N:M', relPos:'top-left'});
+R(885,500, 'CONTABILIZACION_ROTACION', {rx:108, ry:32, relType:'N:M', relPos:'top'});
+R(728,688, 'ASIGNA_HOR', {dbl:true, relType:'1:N', relPos:'top-right'});
+R(1104,504, 'PLANIFICA', {relType:'1:N', relPos:'left'});
+R(1230,390, 'NECESIDAD_TURNO', {rx:82, relType:'N:M', relPos:'left'});
+R(1076,676, 'EN_TURNO', {relType:'N:1', relPos:'top-left'});
+R(532,792, 'REALIZA_FICH', {dbl:true, rx:70, relType:'1:N', relPos:'left'});
+R(750,868, 'VERIFICA_FICH', {rx:70, relType:'N:1', relPos:'top-left'});
+R(810,950, 'SOLICITA_EXC', {rx:70, relType:'1:N', relPos:'top'});
+R(810,1075, 'AUTORIZA_EXC', {rx:70, relType:'1:N', relPos:'top'});
+R(1350,752, 'EXCEP_ZONA', {rx:68, relType:'N:1', relPos:'top-left'});
+R(1252,1004, 'JUSTIFICA', {relType:'1:N', relPos:'top'});
+R(1550,695, 'SE_REGISTRA', {rx:70, relType:'1:N', relPos:'right'});
+R(1056,1175, 'ACCEDE_ZONA', {rx:72, relType:'1:N', relPos:'top'});
+R(362,1155, 'TIENE_SESION', {dbl:true, rx:60, ry:26, relType:'1:1', relPos:'top'});
+
+// ============================================================================
+// 4. CARDINALIDADES (mín,máx) EN VERDE: UNA POR LADO EN LAS 25 RELACIONES
+// ============================================================================
+
+// 1. CONTIENE: CONTRATO_EMPRESA (1,1) — EMPRESA (0,N)
+C(338,188,'(1,1)'); C(528,188,'(0,N)');
+
+// 2. TIENE_DEPTO: EMPRESA (1,N) — DEPARTAMENTO (1,1)
+C(735,188,'(1,N)'); C(1010,188,'(1,1)');
+
+// 3. POSEE_ZONA: EMPRESA (0,N) — ZONA (1,1)
+C(755,72,'(0,N)');  C(1534,315,'(1,1)');
+
+// 4. ASOCIA_DEPTO: DEPARTAMENTO (0,N) — ZONA (0,1)
+C(1265,228,'(0,N)'); C(1450,348,'(0,1)');
+
+// 5. HIST_CONTRATO: CONTRATO_EMPRESA (1,1) — EMPLEADO (1,N)
+C(252,258,'(1,1)'); C(438,510,'(1,N)');
+
+// 6. PAGA_NOM: EMPRESA (0,N) — NOMINA (1,1)
+C(575,262,'(0,N)'); C(345,392,'(1,1)');
+
+// 7. RECIBE_NOM: NOMINA (1,1) — EMPLEADO (0,N)
+C(285,482,'(1,1)'); C(435,575,'(0,N)');
+
+// 8. FICHA_EN: EMPRESA (0,N) — FICHAJE (1,1)
+C(624,282,'(0,N)'); C(628,855,'(1,1)');
+
+// 9. TIENE_AUSENCIA: AUSENCIA (1,1) — EMPLEADO (0,N)
+C(302,660,'(1,1)'); C(442,616,'(0,N)');
+
+// 10. HIST_SALARIO: SALARIO_HISTORICO (1,1) — EMPLEADO (1,N)
+C(286,842,'(1,1)'); C(442,695,'(1,N)');
+
+// 11. PERMISO_DEPARTAMENTO: EMPLEADO (0,N) — DEPARTAMENTO (0,N)
+C(632,455,'(0,N)'); C(955,222,'(0,N)');
+
+// 12. CONTABILIZACION_ROTACION: EMPLEADO (0,N) — DEPARTAMENTO (0,N)
+C(685,568,'(0,N)'); C(1035,345,'(0,N)');
+
+// 13. ASIGNA_HOR: EMPLEADO (0,N) — HORARIO (1,1)
+C(615,642,'(0,N)'); C(805,732,'(1,1)');
+
+// 14. PLANIFICA: DEPARTAMENTO (0,N) — HORARIO (1,1)
+C(1132,340,'(0,N)'); C(995,650,'(1,1)');
+
+// 15. NECESIDAD_TURNO: DEPARTAMENTO (0,N) — TURNO (0,N)
+C(1195,295,'(0,N)'); C(1235,495,'(0,N)');
+
+// 16. EN_TURNO: HORARIO (1,1) — TURNO (0,N)
+C(985,728,'(1,1)'); C(1155,625,'(0,N)');
+
+// 17. REALIZA_FICH: EMPLEADO (0,N) — FICHAJE (1,1)
+C(510,700,'(0,N)'); C(555,885,'(1,1)');
+
+// 18. VERIFICA_FICH: FICHAJE (0,1) — HORARIO (0,N)
+C(672,918,'(0,1)'); C(840,812,'(0,N)');
+
+// 19. SOLICITA_EXC: EMPLEADO (0,N) — EXCEPCION_ACCESO (1,1)
+C(685,840,'(0,N)'); C(942,972,'(1,1)');
+
+// 20. AUTORIZA_EXC: EMPLEADO (0,N) — EXCEPCION_ACCESO (1,1)
+C(615,1058,'(0,N)'); C(942,1045,'(1,1)');
+
+// 21. EXCEP_ZONA: EXCEPCION_ACCESO (1,1) — ZONA (0,N)
+C(1185,895,'(1,1)'); C(1455,565,'(0,N)');
+
+// 22. JUSTIFICA: EXCEPCION_ACCESO (0,N) — ACCESO_ZONA (0,1)
+C(1158,988,'(0,N)'); C(1352,988,'(0,1)');
+
+// 23. SE_REGISTRA: ZONA (0,N) — ACCESO_ZONA (1,1)
+C(1572,535,'(0,N)'); C(1525,865,'(1,1)');
+
+// 24. ACCEDE_ZONA: EMPLEADO (0,N) — ACCESO_ZONA (1,1)
+C(735,1158,'(0,N)'); C(1325,1158,'(1,1)');
+
+// 25. TIENE_SESION: EMPLEADO (0,1) — USUARIO_SESION (1,1)
+C(448,705,'(0,1)'); C(285,1138,'(1,1)');
+
+// ============================================================================
+// 5. CUADRO DE REGLAS DE NEGOCIO (SINCRONIZADO 100% CON EL SCRIPT MYSQL 8.4)
+// ============================================================================
+
+Box(1836, 635, 385, 1145, 'Reglas de Negocio y Dominios (MySQL 8.4):', [
+  '1. ESTRUCTURA LÓGICA (17 TABLAS / 12 TRIGGERS):',
+  '   14 entidades (rectángulos) y 3 relaciones N:M',
+  '   (PERMISO_DEPARTAMENTO, CONTABILIZACION_ROTACION',
+  '   y NECESIDAD_TURNO): 23 operarios + ID 24 Admin.',
+  '',
+  '2. EMPLEADOS, CONTRATOS, BAJAS Y TRASLADOS:',
+  '   • EMPLEADO: ficha única (dni, nombre, vivienda,',
+  '     fecha_registro -> años_antiguedad).',
+  '   • CONTRATO_EMPRESA: "ACTIVO" (24 incl. Admin RR.HH.),',
+  '     "TRASLADO_SUCURSAL", "DESPIDO", "BAJA_VOLUNTARIA"',
+  '     (actualiza matriz, horario e histórico).',
+  '   • SALARIO_HISTORICO: precio_hora (>=10€) +3% anual.',
+  '',
+  '3. CUADRANTE L-V, PK COMPUESTA E HISTORIAL >= 1 AÑO:',
+  '   • HORARIO: PK compuesta (id_horario, id_empleado).',
+  '     id_horario = YYYYMMDD común por jornada diaria',
+  '     (trg_asignar_id_horario_fecha).',
+  '   • Archivado automático al historial al >= 1 año',
+  '     (trigger + evento diario); v_historial_horarios',
+  '     muestra solo registros archivados de >= 1 año.',
+  '   • Planifica L-V (Octubre 2026 + Día 1 00:00) en',
+  '     "ASIGNADO" (azul), "RECOLOCADO" (am.) y "AUSENTE".',
+  '',
+  '4. FICHAJES POR DÍA, AUSENCIAS Y NÓMINA:',
+  '   • FICHAJE: PK compuesta (id_fichaje, id_empleado);',
+  '     id_fichaje = YYYYMMDD + FK compuesta a HORARIO.',
+  '   • AUSENCIA: preaviso 4h; recoloca si 0 activos.',
+  '   • NOMINA: recálculo mensual (+25% hora extra).',
+  '',
+  '5. MATRIZ ACTIVOS, SALAS Y ADMIN ACCESO TOTAL:',
+  '   • PERMISO_DEPARTAMENTO: baja/traslado actualiza.',
+  '   • ZONA / EXCEPCION (RR.HH.+jefe, editable) /',
+  '     ACCESO_ZONA (ACCESO_ADMIN paso total Admin).',
+  '',
+  '6. SESIÓN SEGURA (1:1) Y LÓGICA 100% SQL:',
+  '   • USUARIO_SESION (1:1): SHA-256 + salt, rol_app',
+  '     (ADMIN=paso total salas), bloqueo >=5 fallos.',
+  '   • Toda lógica en MySQL; Python es visor/editor.'
+]);
+
+// ============================================================================
+// MOTOR DE RENDERIZADO DE ALTA NITIDEZ (4K / 250+ DPI)
+// ============================================================================
+
+function render() {
+  ctx.fillStyle = '#141414';
+  ctx.fillRect(0, 0, 2048, 1280);
+
+  // Título superior
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 23px Segoe UI, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PROYECTO FINAL BBDD: SISTEMA DE HORARIOS, ROTACIÓN, FICHAJES Y ACCESOS', 830, 34);
+
+  // Líneas
+  const strokePath = (pts) => {
+    ctx.beginPath();
+    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+    ctx.stroke();
+  };
+
+  lines.forEach(l => {
+    ctx.save();
+    if (l.dash) ctx.setLineDash([6, 5]);
+    if (l.dbl) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5.6;
+      strokePath(l.pts);
+      ctx.strokeStyle = '#141414';
+      ctx.lineWidth = 2.2;
+      strokePath(l.pts);
+    } else {
+      ctx.strokeStyle = '#d8d8d8';
+      ctx.lineWidth = 1.7;
+      strokePath(l.pts);
+    }
+    ctx.restore();
+  });
+
+  // Figuras
+  shapes.forEach(s => {
+    ctx.save();
+    ctx.fillStyle = '#1e1e1e';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.9;
+
+    if (s.type === 'E') {
+      ctx.fillRect(s.x - s.w/2, s.y - s.h/2, s.w, s.h);
+      ctx.strokeRect(s.x - s.w/2, s.y - s.h/2, s.w, s.h);
+      if (s.dbl) ctx.strokeRect(s.x - s.w/2 + 4, s.y - s.h/2 + 4, s.w - 8, s.h - 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11.5px Segoe UI, Arial, sans-serif';
+      ctx.fillText(s.txt, s.x, s.y);
+    } else if (s.type === 'R') {
+      const drawD = (rx, ry) => {
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y - ry);
+        ctx.lineTo(s.x + rx, s.y);
+        ctx.lineTo(s.x, s.y + ry);
+        ctx.lineTo(s.x - rx, s.y);
+        ctx.closePath();
+      };
+      drawD(s.rx, s.ry);
+      ctx.fill(); ctx.stroke();
+      if (s.dbl) { drawD(s.rx - 6, s.ry - 4); ctx.stroke(); }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9.5px Segoe UI, Arial, sans-serif';
+      ctx.fillText(s.txt, s.x, s.y);
+
+      // Cardinalidad total del rombo (1:N, N:M, N:1) en verde
+      if (s.relType) {
+        ctx.font = 'bold 11.5px Segoe UI, Arial, sans-serif';
+        const pos = s.relPos || 'top';
+        let tx = s.x, ty = s.y - s.ry - 10;
+        if (pos === 'bottom') { tx = s.x; ty = s.y + s.ry + 11; }
+        else if (pos === 'left') { tx = s.x - s.rx - 18; ty = s.y; }
+        else if (pos === 'right') { tx = s.x + s.rx + 18; ty = s.y; }
+        else if (pos === 'top-left') { tx = s.x - s.rx * 0.58; ty = s.y - s.ry - 6; }
+        else if (pos === 'top-right') { tx = s.x + s.rx * 0.58; ty = s.y - s.ry - 6; }
+        const tw = ctx.measureText(s.relType).width + 6;
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(tx - tw/2, ty - 7.5, tw, 15);
+        ctx.fillStyle = '#00e676';
+        ctx.fillText(s.relType, tx, ty);
+      }
+    } else if (s.type === 'A') {
+      if (s.drv) ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = ((s.pk || s.ppk) ? 'bold ' : '') + '10.5px Segoe UI, Arial, sans-serif';
+      ctx.fillText(s.txt, s.x, s.y);
+      if (s.pk || s.ppk) {
+        const w = ctx.measureText(s.txt).width;
+        ctx.beginPath();
+        ctx.lineWidth = 1.3;
+        if (s.ppk) ctx.setLineDash([3, 3]);
+        ctx.moveTo(s.x - w/2, s.y + 6.5);
+        ctx.lineTo(s.x + w/2, s.y + 6.5);
+        ctx.stroke();
+      }
+    } else if (s.type === 'B') {
+      ctx.setLineDash([6, 5]);
+      ctx.fillRect(s.x - s.w/2, s.y - s.h/2, s.w, s.h);
+      ctx.strokeRect(s.x - s.w/2, s.y - s.h/2, s.w, s.h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 13.5px Segoe UI, Arial, sans-serif';
+      ctx.fillText(s.title, s.x - s.w/2 + 16, s.y - s.h/2 + 26);
+      ctx.font = '11.2px Segoe UI, Arial, sans-serif';
+      ctx.fillStyle = '#efefef';
+      s.items.forEach((line, i) => {
+        const isHeader = /^[1-6]\./.test(line);
+        ctx.font = (isHeader ? 'bold ' : '') + '10.8px Segoe UI, Arial, sans-serif';
+        ctx.fillStyle = isHeader ? '#ffffff' : '#dcdcdc';
+        ctx.fillText(line, s.x - s.w/2 + 16, s.y - s.h/2 + 48 + i * 16.4);
+      });
+    }
+    ctx.restore();
+  });
+
+  // Cardinalidades (mín,máx) en Verde
+  cards.forEach(c => {
+    ctx.save();
+    ctx.font = 'bold 11.5px Segoe UI, Arial, sans-serif';
+    const w = ctx.measureText(c.txt).width + 6;
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(c.x - w/2, c.y - 7.5, w, 15);
+    ctx.fillStyle = '#00e676';
+    ctx.fillText(c.txt, c.x, c.y);
+    ctx.restore();
+  });
+}
+
+function toggleZoom() {
+  cv.classList.toggle('zoomed');
+}
+
+function dl() {
+  const a = document.createElement('a');
+  a.download = '06_diagrama_entidad_relacion.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+}
+
+render();
+</script>
+</body>
+</html>

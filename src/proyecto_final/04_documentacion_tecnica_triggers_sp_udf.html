@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guía de Exposición y Código SQL — sistema_horarios_pro (MySQL 8.4)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+            line-height: 1.62;
+            color: #1e293b;
+            background-color: #f1f5f9;
+            margin: 0;
+            padding: 0 18px 36px 18px;
+        }
+        .barra-fija {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 10px 18px;
+            margin: 0 -18px 20px -18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+        }
+        .barra-fija .titulo-bar {
+            font-weight: 700;
+            font-size: 14px;
+            color: #38bdf8;
+            margin-right: auto;
+        }
+        .barra-fija input {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 13px;
+            width: 240px;
+        }
+        .barra-fija button {
+            background: #1d4ed8;
+            color: #ffffff;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .barra-fija button:hover { background: #1e40af; }
+        .barra-fija button.sec { background: #334155; }
+        .barra-fija button.sec:hover { background: #475569; }
+
+        .contenedor {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 32px 42px;
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            color: #0f172a;
+            border-bottom: 3px solid #1d4ed8;
+            padding-bottom: 12px;
+            margin-top: 0;
+        }
+        h2 {
+            color: #1e40af;
+            margin-top: 38px;
+            border-left: 6px solid #1d4ed8;
+            padding: 8px 14px;
+            background: #eff6ff;
+            border-radius: 0 6px 6px 0;
+        }
+        h3 {
+            color: #0f172a;
+            margin-top: 10px;
+            margin-bottom: 8px;
+        }
+        p, li { font-size: 14.8px; }
+        .nota-destacada {
+            background: #eef2ff;
+            border-left: 5px solid #4338ca;
+            padding: 14px 18px;
+            border-radius: 6px;
+            margin: 14px 0 22px 0;
+        }
+        .nota-crud {
+            background: #f0fdf4;
+            border-left: 5px solid #15803d;
+            padding: 14px 18px;
+            border-radius: 6px;
+            margin: 14px 0 22px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 14px 0 26px 0;
+            font-size: 13.8px;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 9px 11px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th { background-color: #1e3a8a; color: #ffffff; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+        code {
+            background-color: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 13px;
+            color: #b91c1c;
+        }
+        .bloque {
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+            background-color: #f8fafc;
+        }
+        .guion-oral {
+            background-color: #eff6ff;
+            border-left: 4px solid #2563eb;
+            padding: 10px 14px;
+            margin-top: 10px;
+            border-radius: 4px;
+        }
+        .porque-tecnico {
+            background-color: #fffbeb;
+            border-left: 4px solid #d97706;
+            padding: 10px 14px;
+            margin-top: 10px;
+            border-radius: 4px;
+        }
+        .servicio-empresa {
+            background-color: #ecfdf5;
+            border-left: 4px solid #059669;
+            padding: 10px 14px;
+            margin-top: 10px;
+            border-radius: 4px;
+        }
+        .etiqueta {
+            display: inline-block;
+            background-color: #1d4ed8;
+            color: #fff;
+            font-size: 11.5px;
+            font-weight: bold;
+            padding: 3px 10px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            letter-spacing: 0.3px;
+        }
+        .etiqueta.verde { background-color: #047857; }
+        .etiqueta.ambar { background-color: #b45309; }
+        .etiqueta.morado { background-color: #6d28d9; }
+
+        details {
+            margin-top: 12px;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        summary {
+            background: #1e293b;
+            color: #38bdf8;
+            padding: 9px 14px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            list-style: none;
+        }
+        summary::-webkit-details-marker { display: none; }
+        .btn-copy {
+            background: #0ea5e9;
+            color: #0f172a;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-copy:hover { background: #38bdf8; }
+        pre {
+            margin: 0;
+            padding: 14px 16px;
+            overflow-x: auto;
+            color: #e2e8f0;
+            font-family: Consolas, Monaco, 'Courier New', monospace;
+            font-size: 12.6px;
+            line-height: 1.5;
+        }
+        .indice {
+            background: #f8fafc;
+            padding: 16px 24px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            border: 1px solid #cbd5e1;
+        }
+        .indice ul { margin: 6px 0; padding-left: 20px; }
+        .indice a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
+        .indice a:hover { text-decoration: underline; }
+        .oculto { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="barra-fija">
+        <span class="titulo-bar">sistema_horarios_pro · Guía de Exposición y Código SQL (MySQL 8.4)</span>
+        <input type="text" id="buscador" placeholder="Filtrar trigger, SP, vista o tema..." oninput="filtrarBloques()">
+        <button onclick="toggleTodos(true)">Expandir todos los códigos SQL</button>
+        <button class="sec" onclick="toggleTodos(false)">Ocultar todos los códigos SQL</button>
+    </div>
+
+    <div class="contenedor">
+        <h1>Documentación Técnica y Guion de Exposición: <code>sistema_horarios_pro</code> (MySQL 8.4)</h1>
+
+        <div class="nota-destacada">
+            <strong>¿Para quién está diseñado este proyecto?</strong><br>
+            Esta plataforma está concebida para <strong>administrar y dar soporte a los encargados de cada zona de la fábrica y al departamento de RR.HH.</strong>, permitiéndoles controlar la cobertura de las 9 secciones productivas, gestionar bajas/traslados, habilitar formación PRL en la matriz, autorizar accesos puntuales a salas restringidas y auditar fichajes y nóminas, mientras cada trabajador dispone de un <strong>Portal de Usuario aislado</strong> para consultar únicamente su horario, sus fichajes y sus datos personales.
+        </div>
+
+        <div class="nota-crud">
+            <strong>Regla de oro para explicar en la exposición — SQL hace el 100% de la lógica; Python solo hace CRUD y visualización:</strong>
+            <ul>
+                <li><strong>MySQL 8.4 (<code>03_sistema_horarios_pro.sql</code>):</strong> contiene las <strong>17 tablas en 3FN</strong>, los <strong>12 Triggers</strong>, las <strong>3 Funciones UDF</strong>, los <strong>11 Procedimientos Almacenados ACID</strong>, los <strong>2 Eventos Programados</strong>, las <strong>12 Vistas</strong> y los <strong>2 Roles DCL</strong>. Toda decisión de negocio (rotación justa L-V sin repetir puestos ni entre meses, recolocación automática si faltan 2 personas, archivo anual &ge; 1 año, validación de puertas <code>CORRECTO/INCORRECTO</code> + <code>ACCESO_ADMIN</code>, cálculo salarial +25% y verificación SHA-256 + salt) se ejecuta exclusivamente en el motor SQL.</li>
+                <li><strong>Python (<code>08_gestor_horarios_pandas_numpy.py</code>):</strong> actúa únicamente como <strong>capa visual y CRUD seguro</strong> (consultas parametrizadas <code>%s</code>): lee vistas (<code>READ</code>), inserta/edita formularios básicos (<code>CREATE/UPDATE</code> con ID bloqueado) y dispara <code>CALL sp_*</code>. Incluye además un <strong>Modo Explicación SQL interactivo</strong> donde al hacer clic en cada función se ve exactamente qué CRUD envía Python y qué SQL se ejecuta en MySQL.</li>
+            </ul>
+        </div>
+
+        <div class="indice">
+            <strong>Índice rápido para la exposición:</strong>
+            <ul>
+                <li><a href="#arquitectura-crud">0. Mapa Interactivo: Qué botón de Python (CRUD) dispara qué objeto en MySQL</a></li>
+                <li><a href="#tablas">1. Las 17 Tablas en 3FN (14 Entidades + 3 Intermedias N:M)</a></li>
+                <li><a href="#triggers">2. Los 12 Triggers en Tiempo Real (con Código SQL y Guion Oral)</a></li>
+                <li><a href="#funciones">3. Las 3 Funciones UDF (con Código SQL y Guion Oral)</a></li>
+                <li><a href="#procedimientos">4. Los 11 Procedimientos Almacenados ACID (con Código SQL y Guion Oral)</a></li>
+                <li><a href="#eventos">5. Los 2 Eventos Programados (Día 1 a las 00:00 y Mantenimiento Diario)</a></li>
+                <li><a href="#vistas">6. Las 12 Vistas, las 10 Consultas Analíticas y Seguridad DCL</a></li>
+            </ul>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 0: MAPA PYTHON CRUD -> MYSQL -->
+        <!-- =================================================================== -->
+        <h2 id="arquitectura-crud">0. Mapa CRUD: Qué hace Python y qué ejecuta MySQL 8.4</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Pestaña en Python (Visor / CRUD)</th>
+                    <th>Operación CRUD de Python</th>
+                    <th>Objeto MySQL 8.4 que ejecuta la lógica real</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>1. Calendario Horarios</strong></td>
+                    <td><code>SELECT</code> calendario, <code>CALL</code> generar/editar/falta</td>
+                    <td><code>v_usuario_mi_horario</code>, <code>sp_generar_horario_mes_completo</code>, <code>sp_cambiar_horario_sin_repetir</code>, <code>sp_notificar_baja_y_recolocar</code>, <code>sp_recolocar_rango_ausencia</code>, <code>evt_generar_horario_dia_1</code></td>
+                </tr>
+                <tr>
+                    <td><strong>2. Historial (1 Año)</strong></td>
+                    <td><code>SELECT</code> vista + <code>CALL</code> archivado</td>
+                    <td><code>v_historial_horarios</code> (solo &ge; 1 año), <code>trg_asignar_id_horario_fecha</code>, <code>sp_mantenimiento_anual_y_rotacion</code>, <code>evt_mantenimiento_diario_sistema</code></td>
+                </tr>
+                <tr>
+                    <td><strong>3. Empleados / Bajas / Traslados</strong></td>
+                    <td><code>SELECT</code> 2 vistas, <code>UPDATE</code> ficha (ID bloqueado), <code>CALL</code> alta/baja/traslado</td>
+                    <td><code>v_usuario_mi_ficha</code>, <code>v_historico_trabajadores</code>, <code>sp_crear_empleado_completo</code>, <code>sp_gestionar_baja_o_traslado</code>, <code>sp_gestionar_cuenta_usuario</code>, <code>trg_crear_usuario_sesion_empleado</code></td>
+                </tr>
+                <tr>
+                    <td><strong>4. Matriz Colores SI/NO</strong></td>
+                    <td><code>SELECT</code> vista + <code>INSERT ... ON DUPLICATE KEY UPDATE</code></td>
+                    <td><code>v_matriz_puestos_plano</code> (solo activos Sucursal 1), <code>trg_sincronizar_puestos_rotacion</code> y <code>_upd</code></td>
+                </tr>
+                <tr>
+                    <td><strong>5. Accesos y Autorizaciones (3 subpestañas)</strong></td>
+                    <td><code>INSERT/UPDATE</code> autorización, <code>INSERT</code> paso puerta RFID, <code>SELECT</code> auditoría</td>
+                    <td><code>trg_validar_excepcion_jefe</code> y <code>_upd</code>, <code>trg_validar_acceso_zona</code> (con <code>ACCESO_ADMIN</code>), <code>v_usuario_mis_accesos</code>, <code>fn_porcentaje_accesos_permitidos</code></td>
+                </tr>
+                <tr>
+                    <td><strong>6. Fichajes y Sueldo</strong></td>
+                    <td><code>SELECT</code> por mes + <code>CALL</code> fichaje/nómina</td>
+                    <td><code>v_usuario_mis_fichajes</code>, <code>v_resumen_sueldo_mensual</code>, <code>trg_asignar_id_fichaje_fecha</code>, <code>trg_salida_fichaje_y_nomina</code>, <code>fn_horas_trabajadas</code>, <code>sp_registrar_o_actualizar_fichaje</code>, <code>sp_calcular_nomina_mensual</code></td>
+                </tr>
+                <tr>
+                    <td><strong>7. Editor Visual y Consola SQL</strong></td>
+                    <td><code>SELECT/INSERT/UPDATE/DELETE</code> parametrizado (PK bloqueada)</td>
+                    <td><code>information_schema</code>, <code>info_tablas</code>, <code>registros_tablas</code>, <code>estructura_bbdd</code> + integridad InnoDB y 12 triggers activos</td>
+                </tr>
+                <tr>
+                    <td><strong>Portal Personal de Usuario (3 pestañas)</strong></td>
+                    <td><code>CALL</code> login anti-SQLi + <code>SELECT</code> privado + fichar/puerta</td>
+                    <td><code>sp_verificar_login_usuario</code> (<code>SQL SECURITY DEFINER</code>), 4 vistas <code>v_usuario_*</code>, rol DCL <code>'usuario'</code> sin <code>SELECT</code> directo en <code>usuario_sesion</code></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 1: LAS 17 TABLAS -->
+        <!-- =================================================================== -->
+        <h2 id="tablas">1. Las 17 Tablas en 3ª Forma Normal (14 Entidades + 3 Intermedias N:M)</h2>
+        <p>Todas pobladas con <strong>23 operarios activos en Sucursal 1 + ID 24 Administrador RR.HH. en Sede Corporativa Toledo (16)</strong>, cuadrante rotativo completo de <strong>Octubre 2026 (L-V)</strong>, muestra histórica de <strong>2025-10-15</strong> (&ge; 1 año), fichajes, nóminas de Ago/Sep/Oct y al menos 16 registros en cada tabla:</p>
+        <table>
+            <thead>
+                <tr><th>Bloque</th><th>Tabla</th><th>Tipo</th><th>Clave Primaria (PK)</th><th>Servicio para Encargados de Zona y Empresa</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>A</td><td><code>empresa</code></td><td>Entidad (1)</td><td><code>id_empresa</code></td><td>Catálogo de sucursales (<code>UNIQUE(cif)</code>) para traslados conservando antigüedad.</td></tr>
+                <tr><td>A</td><td><code>departamento</code></td><td>Entidad (2)</td><td><code>id_departamento</code></td><td>Las 9 secciones del plano (6 rotativas <code>es_rotativo=TRUE</code> y 3 fijas estructurales).</td></tr>
+                <tr><td>A</td><td><code>zona</code></td><td>Entidad (3)</td><td><code>id_zona</code></td><td>Puertas RFID del plano: <code>id_departamento NULL</code> = Zona Común libre; <code>1..9</code> = Sección restringida.</td></tr>
+                <tr><td>A</td><td><code>turno</code></td><td>Entidad (4)</td><td><code>id_turno</code></td><td>Franjas de 8 horas (<code>MANANA</code>, <code>TARDE</code>, <code>NOCHE</code>).</td></tr>
+                <tr><td>A</td><td><code>necesidad_turno</code></td><td><strong>N:M (5)</strong></td><td><code>(id_departamento, id_turno)</code></td><td>Dotación mínima por zona y turno (por defecto <code>2</code> personas, <code>CHECK &gt; 0</code>).</td></tr>
+                <tr><td>B</td><td><code>empleado</code></td><td>Entidad (6)</td><td><code>id_empleado</code></td><td>Ficha personal única con <code>UNIQUE(dni)</code>, <code>nombre_completo</code>, <code>vivienda</code> y <code>fecha_registro</code>.</td></tr>
+                <tr><td>B</td><td><code>contrato_empresa</code></td><td>Entidad (7)</td><td><code>id_contrato</code></td><td>Histórico contractual: <code>'ACTIVO'</code>, <code>'TRASLADO_SUCURSAL'</code>, <code>'DESPIDO'</code>, <code>'BAJA_VOLUNTARIA'</code>.</td></tr>
+                <tr><td>B</td><td><code>ausencia</code></td><td>Entidad (8)</td><td><code>id_ausencia</code></td><td>Bajas con <code>fecha_notificacion</code> (regla 4h) y <code>porcentaje_cobro</code> (75%, 100%, 0%).</td></tr>
+                <tr><td>C</td><td><code>permiso_departamento</code></td><td><strong>N:M (9)</strong></td><td><code>(id_empleado, id_departamento)</code></td><td>Matriz PRL (<code>puede_trabajar</code>) administrada por encargados y RR.HH.</td></tr>
+                <tr><td>C</td><td><code>contabilizacion_rotacion</code></td><td><strong>N:M (10)</strong></td><td><code>(id_empleado, id_departamento)</code></td><td>Contador justo de rotaciones (<code>veces_realizadas</code>, <code>completado_en_ciclo</code>).</td></tr>
+                <tr><td>C</td><td><code>horario</code></td><td>Entidad (11)</td><td><code>(id_horario, id_empleado)</code></td><td>PK compuesta diaria: <code>id_horario = YYYYMMDD</code> compartido por jornada + archivo anual <code>en_historial</code>.</td></tr>
+                <tr><td>D</td><td><code>fichaje</code></td><td>Entidad (12)</td><td><code>(id_fichaje, id_empleado)</code></td><td>PK compuesta diaria <code>YYYYMMDD</code> + FK compuesta a <code>horario</code> + cálculo de <code>minutos_extra</code>.</td></tr>
+                <tr><td>D</td><td><code>salario_historico</code></td><td>Entidad (13)</td><td><code>id_salario</code></td><td>Tramos salariales por hora (<code>CHECK &gt;= 10.00</code>, subida +3% anual).</td></tr>
+                <tr><td>D</td><td><code>nomina</code></td><td>Entidad (14)</td><td><code>id_nomina</code></td><td>Liquidación mensual con <code>UNIQUE(id_empleado, id_empresa, anio, mes)</code>.</td></tr>
+                <tr><td>E</td><td><code>excepcion_acceso</code></td><td>Entidad (15)</td><td><code>id_excepcion</code></td><td>Permisos puntuales firmados por encargados o RR.HH. (<code>ID 24</code>) con explicación obligatoria.</td></tr>
+                <tr><td>E</td><td><code>acceso_zona</code></td><td>Entidad (16)</td><td><code>id_acceso</code></td><td>Auditoría RFID con <code>validacion_horario ENUM('CORRECTO','INCORRECTO')</code> y 5 orígenes (incl. <code>ACCESO_ADMIN</code>).</td></tr>
+                <tr><td>F</td><td><code>usuario_sesion</code></td><td>Entidad (17)</td><td><code>id_usuario_sesion</code></td><td>Credenciales 1:1 con <code>empleado</code>: <code>SHA-256 + salt</code>, <code>rol_app</code>, bloqueo &ge; 5 fallos.</td></tr>
+            </tbody>
+        </table>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 2: LOS 12 TRIGGERS -->
+        <!-- =================================================================== -->
+        <h2 id="triggers">2. Los 12 Triggers en Tiempo Real (Código SQL + Guion de Exposición)</h2>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGERS 1 Y 2 · AFTER INSERT / AFTER UPDATE ON permiso_departamento</span>
+            <h3>2.1 y 2.2 <code>trg_sincronizar_puestos_rotacion</code> y <code>trg_sincronizar_puestos_rotacion_upd</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Cuando un encargado de zona o RR.HH. marca en verde (<code>SI</code>) un nuevo puesto para un operario en la matriz, Python solo envía un <code>INSERT/UPDATE</code> a <code>permiso_departamento</code>. Automáticamente, estos dos triggers dan de alta esa combinación en <code>contabilizacion_rotacion</code> para que entre desde el primer minuto en el reparto justo de turnos».
+            </div>
+            <div class="porque-tecnico"><strong>Por qué existe técnicamente:</strong> En 3FN la capacitación PRL (<code>permiso_departamento</code>) está separada del contador de rotación (<code>contabilizacion_rotacion</code>); cubrir <code>INSERT</code> y <code>UPDATE</code> garantiza sincronización total sin lógica en Python.</div>
+            <details>
+                <summary>Ver código SQL exacto (Triggers 1 y 2) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_sincronizar_puestos_rotacion
+AFTER INSERT ON permiso_departamento
+FOR EACH ROW
+BEGIN
+    IF NEW.puede_trabajar = TRUE THEN
+        INSERT IGNORE INTO contabilizacion_rotacion (
+            id_empleado, id_departamento, le_corresponde, veces_realizadas, completado_en_ciclo
+        ) VALUES (
+            NEW.id_empleado, NEW.id_departamento, TRUE, 0, FALSE
+        );
+    END IF;
+END$$
+
+CREATE TRIGGER trg_sincronizar_puestos_rotacion_upd
+AFTER UPDATE ON permiso_departamento
+FOR EACH ROW
+BEGIN
+    IF NEW.puede_trabajar = TRUE AND OLD.puede_trabajar = FALSE THEN
+        INSERT IGNORE INTO contabilizacion_rotacion (
+            id_empleado, id_departamento, le_corresponde, veces_realizadas, completado_en_ciclo
+        ) VALUES (
+            NEW.id_empleado, NEW.id_departamento, TRUE, 0, FALSE
+        );
+    END IF;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGER 3 · BEFORE INSERT ON acceso_zona</span>
+            <h3>2.3 <code>trg_validar_acceso_zona</code> (Control de Puertas RFID + <code>ACCESO_ADMIN</code> Universal)</h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «El lector RFID (o el simulador de Python) nunca decide si una persona puede entrar: solo inserta <em>quién</em>, <em>qué puerta</em> y <em>a qué hora</em>. Antes de guardar la fila, este trigger evalúa 5 reglas excluyentes: (1) si es zona común -> <code>ZONA_COMUN</code>; (2) si tiene rol <code>ADMIN</code> activo (como RR.HH. ID 24) -> <code>ACCESO_ADMIN</code> con paso total a cualquier sala; (3) si coincide con su turno asignado -> <code>SEGUN_HORARIO</code>; (4) si tiene pase firmado hoy por un encargado o RR.HH. -> <code>EXCEPCION_AUTORIZADA</code>; (5) si no -> <code>FUERA_DE_HORARIO</code> (<code>INCORRECTO</code>)».
+            </div>
+            <div class="servicio-empresa"><strong>Servicio para encargados de zona y seguridad:</strong> Evita cualquier manipulación desde el cliente y deja auditoría inmediata con la explicación exacta del pase.</div>
+            <details>
+                <summary>Ver código SQL exacto (Trigger 3) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_validar_acceso_zona
+BEFORE INSERT ON acceso_zona
+FOR EACH ROW
+BEGIN
+    DECLARE v_id_depto_zona INT DEFAULT NULL;
+    DECLARE v_es_admin INT DEFAULT 0;
+    DECLARE v_tiene_horario INT DEFAULT 0;
+    DECLARE v_id_excepcion_hoy INT DEFAULT NULL;
+    DECLARE v_fecha_acceso DATE;
+    DECLARE v_hora_acceso TIME;
+
+    SET v_fecha_acceso = DATE(NEW.fecha_hora);
+    SET v_hora_acceso  = TIME(NEW.fecha_hora);
+
+    SELECT id_departamento INTO v_id_depto_zona
+      FROM zona WHERE id_zona = NEW.id_zona LIMIT 1;
+
+    -- 1. Zona Común (libre paso)
+    IF v_id_depto_zona IS NULL THEN
+        SET NEW.permitido = TRUE;
+        SET NEW.validacion_horario = 'CORRECTO';
+        SET NEW.origen = 'ZONA_COMUN';
+        SET NEW.id_excepcion = NULL;
+    ELSE
+        -- 2. Administrador activo (rol_app = 'ADMIN', ej. RR.HH. ID 24) -> Acceso total
+        SELECT COUNT(*) INTO v_es_admin
+          FROM usuario_sesion us
+         WHERE us.id_empleado = NEW.id_empleado
+           AND us.rol_app = 'ADMIN'
+           AND us.activo = TRUE
+           AND us.bloqueado = FALSE;
+
+        IF v_es_admin > 0 THEN
+            SET NEW.permitido = TRUE;
+            SET NEW.validacion_horario = 'CORRECTO';
+            SET NEW.origen = 'ACCESO_ADMIN';
+            SET NEW.id_excepcion = NULL;
+        ELSE
+            -- 3. Sección coincidente con su horario del día y turno (incluye nocturno)
+            SELECT COUNT(*) INTO v_tiene_horario
+              FROM horario h
+              INNER JOIN turno t ON h.id_turno = t.id_turno
+             WHERE h.id_empleado = NEW.id_empleado
+               AND h.id_departamento = v_id_depto_zona
+               AND h.fecha = v_fecha_acceso
+               AND h.estado IN ('ASIGNADO', 'RECOLOCADO')
+               AND (
+                    (t.hora_inicio &lt; t.hora_fin AND v_hora_acceso BETWEEN t.hora_inicio AND t.hora_fin)
+                    OR
+                    (t.hora_inicio &gt; t.hora_fin AND (v_hora_acceso &gt;= t.hora_inicio OR v_hora_acceso &lt;= t.hora_fin))
+               );
+
+            IF v_tiene_horario &gt; 0 THEN
+                SET NEW.permitido = TRUE;
+                SET NEW.validacion_horario = 'CORRECTO';
+                SET NEW.origen = 'SEGUN_HORARIO';
+                SET NEW.id_excepcion = NULL;
+            ELSE
+                -- 4. Excepción puntual autorizada por RR.HH. o encargado de zona
+                SELECT id_excepcion INTO v_id_excepcion_hoy
+                  FROM excepcion_acceso
+                 WHERE id_empleado = NEW.id_empleado
+                   AND id_zona = NEW.id_zona
+                   AND fecha_validez = v_fecha_acceso
+                 ORDER BY id_excepcion DESC LIMIT 1;
+
+                IF v_id_excepcion_hoy IS NOT NULL THEN
+                    SET NEW.permitido = TRUE;
+                    SET NEW.validacion_horario = 'CORRECTO';
+                    SET NEW.origen = 'EXCEPCION_AUTORIZADA';
+                    SET NEW.id_excepcion = v_id_excepcion_hoy;
+                ELSE
+                    -- 5. Sin turno ni autorización -> INCORRECTO
+                    SET NEW.permitido = FALSE;
+                    SET NEW.validacion_horario = 'INCORRECTO';
+                    SET NEW.origen = 'FUERA_DE_HORARIO';
+                    SET NEW.id_excepcion = NULL;
+                END IF;
+            END IF;
+        END IF;
+    END IF;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGERS 4 Y 5 · BEFORE INSERT / BEFORE UPDATE ON horario</span>
+            <h3>2.4 y 2.5 <code>trg_asignar_id_horario_fecha</code> y <code>trg_historial_cambio_horario</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Garantizan tres cosas en el propio servidor: (1) todos los turnos del mismo día comparten el mismo <code>id_horario = YYYYMMDD</code> diferenciándose por <code>id_empleado</code> en la PK compuesta; (2) si una fecha tiene 1 año o más de antigüedad, pasa automáticamente a <code>en_historial = TRUE</code>; y (3) si se recoloca a un trabajador de sección, se guarda el departamento original en <code>id_departamento_anterior</code> para trazabilidad».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Triggers 4 y 5) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_asignar_id_horario_fecha
+BEFORE INSERT ON horario
+FOR EACH ROW
+BEGIN
+    SET NEW.id_horario = CAST(DATE_FORMAT(NEW.fecha, '%Y%m%d') AS UNSIGNED);
+    IF NEW.fecha &lt;= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) THEN
+        SET NEW.en_historial = TRUE;
+        SET NEW.fecha_envio_historial = COALESCE(NEW.fecha_envio_historial, NOW());
+    END IF;
+END$$
+
+CREATE TRIGGER trg_historial_cambio_horario
+BEFORE UPDATE ON horario
+FOR EACH ROW
+BEGIN
+    IF OLD.fecha &lt;&gt; NEW.fecha THEN
+        SET NEW.id_horario = CAST(DATE_FORMAT(NEW.fecha, '%Y%m%d') AS UNSIGNED);
+        IF NEW.fecha &lt;= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) THEN
+            SET NEW.en_historial = TRUE;
+            SET NEW.fecha_envio_historial = COALESCE(NEW.fecha_envio_historial, NOW());
+        ELSE
+            SET NEW.en_historial = FALSE;
+            SET NEW.fecha_envio_historial = NULL;
+        END IF;
+    ELSEIF NEW.fecha &lt;= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) AND NEW.en_historial = FALSE THEN
+        SET NEW.en_historial = TRUE;
+        SET NEW.fecha_envio_historial = COALESCE(NEW.fecha_envio_historial, NOW());
+    END IF;
+    IF OLD.id_departamento &lt;&gt; NEW.id_departamento THEN
+        SET NEW.id_departamento_anterior = OLD.id_departamento;
+    END IF;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGERS 6 Y 7 · BEFORE INSERT / BEFORE UPDATE ON fichaje</span>
+            <h3>2.6 y 2.7 <code>trg_asignar_id_fichaje_fecha</code> y <code>trg_salida_fichaje_y_nomina</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Cada día laborable genera un único <code>id_fichaje = YYYYMMDD</code> para toda la plantilla (lunes un ID, martes otro, diferenciados por <code>id_empleado</code>). Al fichar entrada o salida, MySQL enlaza automáticamente el fichaje con el <code>horario</code> del día, bloquea cualquier salida anterior a la entrada (<code>SIGNAL 45000</code>) y calcula en <code>minutos_extra</code> todo exceso sobre 480 minutos (8 horas)».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Triggers 6 y 7) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_asignar_id_fichaje_fecha
+BEFORE INSERT ON fichaje
+FOR EACH ROW
+BEGIN
+    DECLARE v_minutos_trabajados INT DEFAULT 0;
+    DECLARE v_id_horario_auto INT DEFAULT NULL;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_id_horario_auto = NULL;
+
+    SET NEW.id_fichaje = CAST(DATE_FORMAT(DATE(NEW.hora_entrada), '%Y%m%d') AS UNSIGNED);
+
+    IF NEW.id_horario IS NULL THEN
+        SELECT id_horario INTO v_id_horario_auto
+          FROM horario
+         WHERE id_empleado = NEW.id_empleado AND fecha = DATE(NEW.hora_entrada) LIMIT 1;
+        SET NEW.id_horario = v_id_horario_auto;
+    END IF;
+
+    IF NEW.hora_salida IS NOT NULL THEN
+        IF NEW.hora_salida &lt;= NEW.hora_entrada THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Error: La hora de salida debe ser posterior a la hora de entrada.';
+        END IF;
+        SET v_minutos_trabajados = TIMESTAMPDIFF(MINUTE, NEW.hora_entrada, NEW.hora_salida);
+        SET NEW.minutos_extra = IF(v_minutos_trabajados &gt; 480, v_minutos_trabajados - 480, 0);
+    ELSE
+        SET NEW.minutos_extra = 0;
+    END IF;
+END$$
+
+CREATE TRIGGER trg_salida_fichaje_y_nomina
+BEFORE UPDATE ON fichaje
+FOR EACH ROW
+BEGIN
+    DECLARE v_minutos_trabajados INT DEFAULT 0;
+    DECLARE v_id_horario_auto INT DEFAULT NULL;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_id_horario_auto = NULL;
+
+    IF DATE(OLD.hora_entrada) &lt;&gt; DATE(NEW.hora_entrada) THEN
+        SET NEW.id_fichaje = CAST(DATE_FORMAT(DATE(NEW.hora_entrada), '%Y%m%d') AS UNSIGNED);
+        SET NEW.id_horario = NULL;
+    END IF;
+
+    IF NEW.hora_salida IS NOT NULL THEN
+        IF NEW.hora_salida &lt;= NEW.hora_entrada THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Error: La hora de salida debe ser posterior a la hora de entrada.';
+        END IF;
+        SET v_minutos_trabajados = TIMESTAMPDIFF(MINUTE, NEW.hora_entrada, NEW.hora_salida);
+        SET NEW.minutos_extra = IF(v_minutos_trabajados &gt; 480, v_minutos_trabajados - 480, 0);
+    ELSE
+        SET NEW.minutos_extra = 0;
+    END IF;
+
+    IF NEW.id_horario IS NULL THEN
+        SELECT id_horario INTO v_id_horario_auto
+          FROM horario
+         WHERE id_empleado = NEW.id_empleado AND fecha = DATE(NEW.hora_entrada) LIMIT 1;
+        SET NEW.id_horario = v_id_horario_auto;
+    END IF;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGERS 8 Y 9 · BEFORE INSERT / BEFORE UPDATE ON excepcion_acceso</span>
+            <h3>2.8 y 2.9 <code>trg_validar_excepcion_jefe</code> y <code>trg_validar_excepcion_jefe_upd</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «En MySQL 8.4 InnoDB no permite poner un <code>CHECK</code> sobre columnas implicadas en claves foráneas (lanza el <code>Error 3823</code>). Por eso implementamos estos dos triggers en <code>INSERT</code> y <code>UPDATE</code>: impiden que un trabajador se autoautorice una puerta y obligan a guardar siempre una explicación escrita».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Triggers 8 y 9) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_validar_excepcion_jefe
+BEFORE INSERT ON excepcion_acceso
+FOR EACH ROW
+BEGIN
+    IF NEW.id_empleado = NEW.autorizado_por THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Error: Un empleado no puede autoautorizarse una excepcion de acceso.';
+    END IF;
+    IF TRIM(COALESCE(NEW.tipo, '')) = '' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Error: Debe indicar obligatoriamente una explicacion o motivo de acceso.';
+    END IF;
+END$$
+
+CREATE TRIGGER trg_validar_excepcion_jefe_upd
+BEFORE UPDATE ON excepcion_acceso
+FOR EACH ROW
+BEGIN
+    IF NEW.id_empleado = NEW.autorizado_por THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Error: Un empleado no puede autoautorizarse una excepcion de acceso.';
+    END IF;
+    IF TRIM(COALESCE(NEW.tipo, '')) = '' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Error: Debe indicar obligatoriamente una explicacion o motivo de acceso.';
+    END IF;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGERS 10 Y 11 · AFTER INSERT / AFTER UPDATE ON ausencia</span>
+            <h3>2.10 y 2.11 <code>trg_ausencia_recolocar_horario</code> y <code>trg_ausencia_update_recolocar</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Basta con insertar o modificar una ausencia en la tabla <code>ausencia</code> para que MySQL reaccione solo llamando a <code>sp_recolocar_rango_ausencia</code>. Así la lógica de cobertura de puestos funciona igual desde Python, desde Workbench o desde un ERP externo».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Triggers 10 y 11) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_ausencia_recolocar_horario
+AFTER INSERT ON ausencia
+FOR EACH ROW
+BEGIN
+    CALL sp_recolocar_rango_ausencia(NEW.id_empleado, NEW.fecha_inicio, NEW.fecha_fin);
+END$$
+
+CREATE TRIGGER trg_ausencia_update_recolocar
+AFTER UPDATE ON ausencia
+FOR EACH ROW
+BEGIN
+    CALL sp_recolocar_rango_ausencia(NEW.id_empleado, NEW.fecha_inicio, NEW.fecha_fin);
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta">TRIGGER 12 · AFTER INSERT ON empleado</span>
+            <h3>2.12 <code>trg_crear_usuario_sesion_empleado</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Al dar de alta un trabajador, este trigger genera automáticamente su cuenta 1:1 en <code>usuario_sesion</code> con un <code>salt</code> aleatorio de 16 bytes (<code>RANDOM_BYTES(16)</code>) y hash <code>SHA-256</code>. Ninguna contraseña se guarda nunca en texto plano».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Trigger 12) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE TRIGGER trg_crear_usuario_sesion_empleado
+AFTER INSERT ON empleado
+FOR EACH ROW
+BEGIN
+    DECLARE v_salt CHAR(32);
+    DECLARE v_user_base VARCHAR(60);
+
+    SET v_salt = LOWER(HEX(RANDOM_BYTES(16)));
+    SET v_user_base = LOWER(CONCAT('emp_', NEW.id_empleado, '_', LEFT(REGEXP_REPLACE(NEW.dni, '[^A-Za-z0-9]', ''), 6)));
+
+    INSERT IGNORE INTO usuario_sesion (
+        id_empleado, username, password_hash, salt, rol_app, activo, intentos_fallidos, bloqueado
+    ) VALUES (
+        NEW.id_empleado, v_user_base, SHA2(CONCAT(v_salt, NEW.dni), 256), v_salt, 'USUARIO', TRUE, 0, FALSE
+    );
+END$$</pre>
+            </details>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 3: LAS 3 FUNCIONES UDF -->
+        <!-- =================================================================== -->
+        <h2 id="funciones">3. Las 3 Funciones UDF (Código SQL + Guion de Exposición)</h2>
+
+        <div class="bloque">
+            <span class="etiqueta verde">FUNCIÓN 1 · RETURNS INT</span>
+            <h3>3.1 <code>fn_obtener_depto_rotacion(p_id_empleado INT)</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Es el motor matemático de justicia rotativa. Dado un empleado, busca su sucursal activa y devuelve la sección rotativa habilitada en su matriz que aún no ha completado en el ciclo actual (<code>completado_en_ciclo = FALSE</code>) y con menos <code>veces_realizadas</code>».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (UDF 1) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE FUNCTION fn_obtener_depto_rotacion(p_id_empleado INT)
+RETURNS INT
+READS SQL DATA DETERMINISTIC
+BEGIN
+    DECLARE v_id_empresa_activa INT DEFAULT NULL;
+    DECLARE v_id_departamento INT DEFAULT NULL;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN END;
+
+    SELECT id_empresa INTO v_id_empresa_activa
+      FROM contrato_empresa
+     WHERE id_empleado = p_id_empleado AND motivo_baja = 'ACTIVO' AND fecha_baja IS NULL
+     ORDER BY fecha_alta DESC LIMIT 1;
+
+    SELECT d.id_departamento INTO v_id_departamento
+      FROM contabilizacion_rotacion cr
+      INNER JOIN departamento d ON cr.id_departamento = d.id_departamento
+      INNER JOIN permiso_departamento pd ON pd.id_empleado = cr.id_empleado AND pd.id_departamento = cr.id_departamento
+     WHERE cr.id_empleado = p_id_empleado AND d.id_empresa = v_id_empresa_activa
+       AND d.es_rotativo = TRUE AND pd.puede_trabajar = TRUE
+       AND cr.le_corresponde = TRUE AND cr.completado_en_ciclo = FALSE
+     ORDER BY cr.veces_realizadas ASC, d.id_departamento ASC LIMIT 1;
+
+    -- Respaldos: menor veces_realizadas en rotativos, o primer puesto habilitado en matriz
+    IF v_id_departamento IS NULL THEN
+        SELECT d.id_departamento INTO v_id_departamento
+          FROM permiso_departamento pd
+          INNER JOIN departamento d ON pd.id_departamento = d.id_departamento
+         WHERE pd.id_empleado = p_id_empleado AND d.id_empresa = v_id_empresa_activa AND pd.puede_trabajar = TRUE
+         ORDER BY d.id_departamento ASC LIMIT 1;
+    END IF;
+    RETURN v_id_departamento;
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta verde">FUNCIÓN 2 · RETURNS DECIMAL(5,2)</span>
+            <h3>3.2 <code>fn_porcentaje_accesos_permitidos(p_id_empleado INT)</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Devuelve de 0.00% a 100.00% el porcentaje de pasos válidos (<code>permitido = TRUE</code>) de un empleado evitando divisiones por cero si aún no ha fichado en ninguna puerta».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (UDF 2) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE FUNCTION fn_porcentaje_accesos_permitidos(p_id_empleado INT)
+RETURNS DECIMAL(5,2)
+READS SQL DATA DETERMINISTIC
+BEGIN
+    DECLARE v_total INT DEFAULT 0;
+    DECLARE v_permitidos INT DEFAULT 0;
+    SELECT COUNT(*), COALESCE(SUM(CASE WHEN permitido = TRUE THEN 1 ELSE 0 END), 0)
+      INTO v_total, v_permitidos
+      FROM acceso_zona WHERE id_empleado = p_id_empleado;
+    IF v_total = 0 THEN RETURN 100.00; END IF;
+    RETURN ROUND((v_permitidos / v_total) * 100.00, 2);
+END$$</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta verde">FUNCIÓN 3 · RETURNS DECIMAL(8,2)</span>
+            <h3>3.3 <code>fn_horas_trabajadas(p_id_fichaje INT, p_id_empleado INT)</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Recibe la clave primaria compuesta <code>(id_fichaje, id_empleado)</code> y convierte la duración entre <code>hora_entrada</code> y <code>hora_salida</code> a horas decimales exactas (ej. 8h 30m = <code>8.50</code>) para multiplicar directamente por <code>precio_hora</code> en las vistas y nóminas».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (UDF 3) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE FUNCTION fn_horas_trabajadas(p_id_fichaje INT, p_id_empleado INT)
+RETURNS DECIMAL(8,2)
+READS SQL DATA DETERMINISTIC
+BEGIN
+    DECLARE v_entrada DATETIME;
+    DECLARE v_salida DATETIME;
+    DECLARE v_minutos INT DEFAULT 0;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_entrada = NULL;
+
+    SELECT hora_entrada, hora_salida INTO v_entrada, v_salida
+      FROM fichaje
+     WHERE id_fichaje = p_id_fichaje AND id_empleado = p_id_empleado LIMIT 1;
+
+    IF v_entrada IS NULL OR v_salida IS NULL THEN RETURN 0.00; END IF;
+    SET v_minutos = TIMESTAMPDIFF(MINUTE, v_entrada, v_salida);
+    IF v_minutos &lt; 0 THEN RETURN 0.00; END IF;
+    RETURN ROUND(v_minutos / 60.0, 2);
+END$$</pre>
+            </details>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 4: LOS 11 PROCEDIMIENTOS ALMACENADOS ACID -->
+        <!-- =================================================================== -->
+        <h2 id="procedimientos">4. Los 11 Procedimientos Almacenados ACID (Código SQL + Guion Oral)</h2>
+        <p>Todos implementan control transaccional <code>START TRANSACTION / COMMIT / ROLLBACK</code> y concentran el 100% de la lógica operativa que utilizan los <strong>encargados de cada zona</strong> y <strong>RR.HH.</strong>:</p>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 1 · RECOLOCACIÓN INTELIGENTE POR AUSENCIA</span>
+            <h3>4.1 <code>sp_recolocar_rango_ausencia(p_id_empleado, p_fecha_inicio, p_fecha_fin)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Pasa el turno del ausente a <code>'AUSENTE'</code> y comprueba cuántos compañeros quedan en esa zona. Si queda 1, no molesta a nadie; solo cuando quedan <code>0</code> activos mueve a un compañero cualificado en la matriz desde una sección con &ge; 2 activos, comprobando que no repita respecto al día anterior y reajustando el día siguiente si coincidiera».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 1) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>-- Disparado automáticamente por trg_ausencia_recolocar_horario y trg_ausencia_update_recolocar:
+UPDATE horario SET estado = 'AUSENTE'
+ WHERE id_horario = v_id_horario_baja AND id_empleado = p_id_empleado;
+
+-- Solo si v_quedan_en_puesto = 0 busca sustituto con permiso_departamento.puede_trabajar = TRUE,
+-- holgura >= 2 en su sección origen y sin repetir el puesto del último día laborable:
+UPDATE horario SET id_departamento = v_id_depto_afectado, estado = 'RECOLOCADO'
+ WHERE id_horario = v_id_horario_recolocar AND id_empleado = v_id_emp_recolocado;</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 2 · GENERACIÓN AUTOMÁTICA MENSUAL L-V</span>
+            <h3>4.2 <code>sp_generar_horario_mes_completo(p_id_empresa, p_anio, p_mes)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Calcula con <code>LAST_DAY()</code> si el mes tiene 28, 29, 30 o 31 días, salta sábados y domingos (<code>WEEKDAY &lt; 5</code>), ordena primero a los trabajadores con menos puestos habilitados para evitar bloqueos y consulta el último día laborable anterior (incluido el cierre del mes pasado) para no repetir nunca puesto dos días seguidos».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 2) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>SET v_fecha_actual  = STR_TO_DATE(CONCAT(p_anio, '-', LPAD(p_mes, 2, '0'), '-01'), '%Y-%m-%d');
+SET v_fecha_fin_mes = LAST_DAY(v_fecha_actual);
+
+WHILE v_fecha_actual &lt;= v_fecha_fin_mes DO
+    IF WEEKDAY(v_fecha_actual) &lt; 5 THEN
+        -- Para cada operario activo sin ausencia ni turno ese día:
+        -- 1) Consulta v_id_depto_ayer (último día laborable &lt; v_fecha_actual, enlazando cambio de mes)
+        -- 2) Prioriza cubrir 1 persona en cada zona y luego completar hasta 2 con fn_obtener_depto_rotacion()
+        INSERT INTO horario (id_horario, id_empleado, id_departamento, id_turno, fecha, estado)
+        VALUES (CAST(DATE_FORMAT(v_fecha_actual, '%Y%m%d') AS UNSIGNED), v_id_empleado, v_id_depto, v_id_turno, v_fecha_actual, 'ASIGNADO');
+    END IF;
+    SET v_fecha_actual = DATE_ADD(v_fecha_actual, INTERVAL 1 DAY);
+END WHILE;</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 3 · PREAVISO DE 4 HORAS EN BAJAS</span>
+            <h3>4.3 <code>sp_notificar_baja_y_recolocar(p_id_empleado_baja, p_tipo_ausencia, p_fecha_baja, p_fecha_hora_aviso)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Bloquea fines de semana, exige &ge; 240 minutos (4 horas) de preaviso en bajas <code>JUSTIFICADA</code> (75%) y <code>MOTIVOS_PERSONALES</code> (100%), admite registro inmediato en <code>NO_JUSTIFICADA</code> (0%) e inserta en <code>ausencia</code> dejando que el trigger haga la recolocación».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 3) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>IF WEEKDAY(p_fecha_baja) &gt;= 5 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Error: Los sabados y domingos son dias de descanso.';
+END IF;
+IF p_tipo_ausencia IN ('JUSTIFICADA', 'MOTIVOS_PERSONALES')
+   AND TIMESTAMPDIFF(MINUTE, p_fecha_hora_aviso, v_inicio_turno) &lt; 240 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Error: Se requiere al menos 4 horas de antelacion.';
+END IF;
+INSERT INTO ausencia (id_empleado, tipo, fecha_inicio, fecha_fin, fecha_notificacion, porcentaje_cobro)
+VALUES (p_id_empleado_baja, p_tipo_ausencia, p_fecha_baja, p_fecha_baja, p_fecha_hora_aviso, v_porcentaje);</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 4 · NÓMINA MENSUAL ACID (SQL SECURITY DEFINER)</span>
+            <h3>4.4 <code>sp_calcular_nomina_mensual(p_id_empresa, p_anio, p_mes)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Suma horas fichadas (<code>fn_horas_trabajadas * precio_hora</code>), el plus del +25% sobre <code>minutos_extra</code> y las bajas ponderadas por su porcentaje de cobro, grabando el importe bruto en <code>nomina</code> con <code>ON DUPLICATE KEY UPDATE</code>».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 4) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>INSERT INTO nomina (id_empleado, id_empresa, anio, mes, importe_bruto)
+SELECT emp_suc.id_empleado, p_id_empresa, p_anio, p_mes,
+       ROUND(COALESCE(presencial.importe_presencial, 0.00) + COALESCE(bajas.importe_ausencias, 0.00), 2)
+  FROM ...
+ON DUPLICATE KEY UPDATE importe_bruto = VALUES(importe_bruto);</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 5 · BAJAS Y TRASLADOS (CONTRATOS + MATRIZ + HORARIO FUTURO + HISTÓRICO)</span>
+            <h3>4.5 <code>sp_gestionar_baja_o_traslado(p_id_empleado, p_accion, p_id_nueva_sucursal)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Es una de las demos más fuertes del proyecto: en una sola transacción cierra el contrato en <code>contrato_empresa</code> (visible al instante en <code>v_historico_trabajadores</code>), desactiva los permisos de la sucursal origen en <code>permiso_departamento</code> (desaparece de la matriz de Madrid), inicializa matriz destino si es traslado o desactiva <code>usuario_sesion</code> si es baja, y limpia/recoloca sus turnos futuros desde hoy respetando íntegro el histórico pasado».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 5) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>-- 1) Cierra contrato vigente -> pasa a v_historico_trabajadores
+UPDATE contrato_empresa SET fecha_baja = CURDATE(), motivo_baja = p_accion WHERE id_contrato = v_id_contrato_activo;
+-- 2) Deshabilita matriz en sucursal origen
+UPDATE permiso_departamento pd INNER JOIN departamento d ON pd.id_departamento = d.id_departamento
+   SET pd.puede_trabajar = FALSE WHERE pd.id_empleado = p_id_empleado AND d.id_empresa = v_id_empresa_anterior;
+-- 3) Si TRASLADO_SUCURSAL abre contrato ACTIVO e inicializa hasta 4 puestos en destino; si baja desactiva usuario_sesion
+-- 4) Cursor cur_futuros (fecha &gt;= CURDATE()): AUSENTE si tiene fichaje o DELETE si no + recolocación si quedan 0 activos</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 6 · MANTENIMIENTO ANUAL (+3%, CICLOS Y ARCHIVO &ge; 1 AÑO)</span>
+            <h3>4.6 <code>sp_mantenimiento_anual_y_rotacion()</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Ejecutado automáticamente cada madrugada por el evento diario: aplica la subida anual del +3% en <code>salario_historico</code>, reinicia ciclos completados en <code>contabilizacion_rotacion</code> y archiva (<code>en_historial = TRUE</code>) todos los horarios con 1 año o más de antigüedad».</div>
+            <details>
+                <summary>Ver código SQL exacto (SP 6) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>UPDATE horario
+   SET en_historial = TRUE,
+       fecha_envio_historial = NOW()
+ WHERE en_historial = FALSE
+   AND fecha &lt;= DATE_SUB(CURDATE(), INTERVAL 1 YEAR);</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 7 · EDICIÓN MANUAL SIN REPETIR PUESTOS</span>
+            <h3>4.7 <code>sp_cambiar_horario_sin_repetir(p_id_empleado, p_id_depto_nuevo, p_id_turno_nuevo, p_fecha, p_estado)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Permite al encargado de zona ajustar un turno manualmente sin romper ninguna regla: rechaza sábados/domingos, exige permiso PRL en la matriz, impide repetir el puesto del día laborable previo y reajusta automáticamente el día siguiente si coincidiera».</div>
+            <details>
+                <summary>Ver llamada SQL (SP 7) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CALL sp_cambiar_horario_sin_repetir(1, 2, 1, '2026-10-06', 'ASIGNADO');</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 8 · LOGIN VERIFICADO ANTI-INYECCIÓN SQL (SQL SECURITY DEFINER)</span>
+            <h3>4.8 <code>sp_verificar_login_usuario(p_identificador, p_password)</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «El cliente Python nunca recibe hashes ni salts. Envía usuario/DNI y clave por parámetros vinculados (<code>%s</code>) a este procedimiento con <code>SQL SECURITY DEFINER</code>, que comprueba <code>SHA2(CONCAT(v_salt, p_password), 256) = v_hash</code>, bloquea la cuenta al 5º fallo consecutivo y actualiza <code>ultimo_acceso</code>».</div>
+            <details>
+                <summary>Ver esquema SQL clave (SP 8) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>IF SHA2(CONCAT(v_salt, p_password), 256) = v_hash THEN
+    UPDATE usuario_sesion SET intentos_fallidos = 0, ultimo_acceso = NOW() WHERE id_empleado = v_id_emp;
+    SELECT 1 AS autorizado, v_id_emp AS id_empleado, v_username AS username, v_rol AS rol_app;
+ELSE
+    SET v_intentos = LEAST(10, v_intentos + 1);
+    UPDATE usuario_sesion SET intentos_fallidos = v_intentos, bloqueado = IF(v_intentos &gt;= 5, TRUE, FALSE)
+     WHERE id_empleado = v_id_emp;
+    SELECT 0 AS autorizado, ...;
+END IF;</pre>
+            </details>
+        </div>
+
+        <div class="bloque">
+            <span class="etiqueta ambar">SP 9, 10 Y 11 · ALTA ATÓMICA, FICHAJE+NÓMINA Y GESTIÓN DE CUENTAS (DEFINER)</span>
+            <h3>4.9 <code>sp_crear_empleado_completo</code> · 4.10 <code>sp_registrar_o_actualizar_fichaje</code> · 4.11 <code>sp_gestionar_cuenta_usuario</code></h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «Encapsulan operaciones compuestas en transacciones ACID: dar de alta un trabajador crea sus 5 tablas relacionadas de golpe; fichar guarda el <code>id_fichaje = YYYYMMDD</code> y recalcula la nómina al instante dentro del servidor; y RR.HH. puede rotar contraseñas o desbloquear cuentas bloqueadas tras 5 fallos».</div>
+            <details>
+                <summary>Ver llamadas SQL (SPs 9, 10 y 11) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CALL sp_crear_empleado_completo('10000099K', 'Nombre', 'Vivienda', CURDATE(), 1, 14.00, 'nuevo.usr', 'Emp2026!');
+CALL sp_registrar_o_actualizar_fichaje(NULL, 1, 1, '2026-10-06 06:00:00', '2026-10-06 14:30:00');
+CALL sp_gestionar_cuenta_usuario(1, 'NuevaClave2026!', TRUE, TRUE);</pre>
+            </details>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 5: LOS 2 EVENTOS PROGRAMADOS -->
+        <!-- =================================================================== -->
+        <h2 id="eventos">5. Los 2 Eventos Programados (Automatización 24/7 sin Python Abierto)</h2>
+        <div class="bloque">
+            <span class="etiqueta morado">EVENTO 1 · EVERY 1 MONTH (DÍA 1 A LAS 00:00:00)</span>
+            <h3>5.1 <code>evt_generar_horario_dia_1</code></h3>
+            <div class="guion-oral">
+                <strong>Cómo explicarlo en la exposición:</strong> «Con <code>event_scheduler = ON</code>, cada día 1 de mes a las <code>00:00:00</code> (por ejemplo, el <code>2026-12-01 00:00:00</code> con MySQL encendido), recorre todas las sucursales con departamentos y llama a <code>sp_generar_horario_mes_completo</code> sin intervención humana ni necesidad de abrir Python».
+            </div>
+            <details>
+                <summary>Ver código SQL exacto (Eventos 1 y 2) <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE EVENT evt_generar_horario_dia_1
+ON SCHEDULE EVERY 1 MONTH
+STARTS TIMESTAMP(DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), '00:00:00')
+ON COMPLETION PRESERVE ENABLE
+DO
+BEGIN
+    DECLARE v_id_empresa INT;
+    DECLARE v_fin INT DEFAULT 0;
+    DECLARE cur_empresas CURSOR FOR SELECT DISTINCT id_empresa FROM departamento ORDER BY id_empresa;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fin = 1;
+    OPEN cur_empresas;
+    bucle_sucursales: LOOP
+        FETCH cur_empresas INTO v_id_empresa;
+        IF v_fin = 1 THEN LEAVE bucle_sucursales; END IF;
+        CALL sp_generar_horario_mes_completo(v_id_empresa, YEAR(CURDATE()), MONTH(CURDATE()));
+    END LOOP bucle_sucursales;
+    CLOSE cur_empresas;
+END$$
+
+CREATE EVENT evt_mantenimiento_diario_sistema
+ON SCHEDULE EVERY 1 DAY
+STARTS TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '01:00:00')
+ON COMPLETION PRESERVE ENABLE
+DO
+BEGIN
+    CALL sp_mantenimiento_anual_y_rotacion();
+END$$</pre>
+            </details>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SECCIÓN 6: LAS 12 VISTAS, 10 CONSULTAS Y DCL -->
+        <!-- =================================================================== -->
+        <h2 id="vistas">6. Las 12 Vistas, las 10 Consultas Analíticas y Seguridad DCL</h2>
+        <ul>
+            <li><code>info_tablas</code>, <code>registros_tablas</code> y <code>estructura_bbdd</code>: auditoría técnica del diccionario de las <strong>17 tablas</strong> (&ge; 15 registros cada una).</li>
+            <li><code>v_huecos_sin_cubrir</code>: <strong>CTE recursiva</strong> L-V que avisa a los encargados de zona si alguna sección baja de 2 personas activas.</li>
+            <li><code>v_matriz_puestos_plano</code>: matriz 2D (<code>SI</code>/<code>NO</code>) solo para contratos <code>'ACTIVO'</code> en Sucursal 1 + <code>polivalencia_pct</code>.</li>
+            <li><code>v_historial_horarios</code>: exclusiva para horarios archivados de <strong>&ge; 1 año</strong> (<code>WHERE h.en_historial = TRUE</code>).</li>
+            <li><code>v_historico_trabajadores</code>: histórico completo de altas, traslados entre sucursales, despidos y bajas voluntarias.</li>
+            <li><code>v_usuario_mi_ficha</code>, <code>v_usuario_mi_horario</code>, <code>v_usuario_mis_fichajes</code> y <code>v_usuario_mis_accesos</code>: las 4 vistas privadas del Portal de Usuario (sin exponer hashes ni salts).</li>
+            <li><code>v_resumen_sueldo_mensual</code>: totales mensuales de horas fichadas, minutos extra (+25%) y nómina bruta recalculada en MySQL.</li>
+        </ul>
+
+        <div class="bloque">
+            <span class="etiqueta morado">SEGURIDAD DCL · ROLES DE MÍNIMO PRIVILEGIO</span>
+            <h3>6.1 Roles <code>'administrador'</code> (<code>admin_rrhh</code>) y <code>'usuario'</code> (<code>empleado_terminal</code>)</h3>
+            <div class="guion-oral"><strong>Guion oral:</strong> «El usuario <code>empleado_terminal</code> (rol <code>'usuario'</code>) solo tiene <code>SELECT</code> sobre las 16 tablas operativas y las 12 vistas, <strong>EXCLUYENDO <code>usuario_sesion</code></strong> para que nadie pueda leer hashes ni salts. Solo puede autenticarse invocando <code>sp_verificar_login_usuario</code>».</div>
+            <details>
+                <summary>Ver código SQL DCL clave <button class="btn-copy" onclick="copiarCodigo(event, this)">Copiar SQL</button></summary>
+<pre>CREATE ROLE 'administrador';
+CREATE ROLE 'usuario';
+GRANT ALL PRIVILEGES ON sistema_horarios_pro.* TO 'administrador' WITH GRANT OPTION;
+-- 'usuario': SELECT sobre 16 tablas operativas + 12 vistas (SIN SELECT sobre usuario_sesion)
+GRANT INSERT, UPDATE ON sistema_horarios_pro.fichaje TO 'usuario';
+GRANT INSERT ON sistema_horarios_pro.acceso_zona TO 'usuario';
+GRANT EXECUTE ON PROCEDURE sistema_horarios_pro.sp_verificar_login_usuario TO 'usuario';
+GRANT EXECUTE ON PROCEDURE sistema_horarios_pro.sp_registrar_o_actualizar_fichaje TO 'usuario';</pre>
+            </details>
+        </div>
+    </div>
+
+    <script>
+        function toggleTodos(abrir) {
+            document.querySelectorAll('details').forEach(function (d) { d.open = abrir; });
+        }
+        function filtrarBloques() {
+            var q = (document.getElementById('buscador').value || '').toLowerCase().trim();
+            document.querySelectorAll('.bloque').forEach(function (b) {
+                var txt = (b.innerText || b.textContent || '').toLowerCase();
+                if (!q || txt.indexOf(q) !== -1) { b.classList.remove('oculto'); }
+                else { b.classList.add('oculto'); }
+            });
+        }
+        function copiarCodigo(ev, btn) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var det = btn.closest('details');
+            var pre = det ? det.querySelector('pre') : null;
+            if (!pre) return;
+            var texto = pre.innerText || pre.textContent || '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(texto).then(function () {
+                    var orig = btn.textContent;
+                    btn.textContent = '¡Copiado!';
+                    setTimeout(function () { btn.textContent = orig; }, 1200);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
