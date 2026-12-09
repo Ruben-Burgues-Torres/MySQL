@@ -29,7 +29,7 @@ Ana tiene una pequeña cadena de tiendas de ropa y quiere saber qué prendas se 
 * **Caso F:** Ana crea un gráfico de barras colorido en la pantalla de su portátil para enseñárselo a su socio. 
   * **(Fase: Compartir)**
 * **Caso G:** Tras 5 años de guardar registros antiguos que ya no se usan por ley fiscal, Ana borra permanentemente esos archivos del disco duro. 
-  * **(Fase: Archivar)**
+  * **(Fase: Destruir)**
 
 ---
 

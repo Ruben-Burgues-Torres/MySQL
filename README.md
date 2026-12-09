@@ -59,28 +59,29 @@ El diseño lógico transforma el modelo conceptual abstracto en un conjunto de t
 Herramienta en formato de tabla que ayuda a determinar de manera visual cómo interactúan o dependen entre sí las distintas entidades del sistema.
 
 **Ejercicios:**
-*   [Transformación al Modelo Lógico Relacional (Artículos/Encargos y Sistema de Ventas)](src/UF01/Ejercicio3/diseño_logico_ejercicio.md)
+*   [Transformación al Modelo Lógico Relacional (Ejercicios 1 al 4)](src/UF01/Ejercicio3/diseño_logico_ejercicio.md)
 
 </details>
 
 <details>
-<summary><b>UF02. Modelo Entidad-Relación y Normalización (30 Horas)</b></summary>
+<summary><b>UF02. Modelo Entidad-Relación Extendido y Normalización (30 Horas)</b></summary>
 <br>
 
-> **Objetivo:** Transformar el diseño conceptual en un modelo lógico relacional, definir las restricciones de integridad y aplicar el proceso de normalización hasta la 3ª Forma Normal.
+> **Objetivo:** Transformar el diseño conceptual en un modelo lógico relacional, modelar jerarquías y entidades débiles, definir restricciones de integridad y aplicar el proceso de normalización hasta la 3ª Forma Normal.
 
-### 1. Normalización de Bases de Datos Relacionales
+### 1. Normalización y Modelo E-R Extendido
 
-**Resumen: Formas Normales (1FN, 2FN y 3FN) e Integridad**
+**Resumen: Formas Normales (1FN, 2FN y 3FN), E-R Extendido e Integridad**
 La normalización organiza las tablas y columnas de una base de datos relacional para minimizar la redundancia y evitar anomalías de inserción, actualización y borrado, complementada con restricciones de integridad referencial (`PK`, `FK`, `UNIQUE`, `ON DELETE CASCADE`):
 *   **Primera Forma Normal (1FN):** Elimina grupos repetitivos y asegura que cada celda contenga un único valor atómico.
 *   **Segunda Forma Normal (2FN):** Cumple la 1FN y elimina dependencias parciales; todos los atributos no clave deben depender de la clave primaria completa.
 *   **Tercera Forma Normal (3FN):** Cumple la 2FN y elimina dependencias transitivas; ningún atributo no clave puede depender de otro atributo no clave.
+*   **Modelo E-R Extendido:** Incorpora jerarquías de especialización/generalización (superclases y subclases totales/parciales, disjuntas/solapadas) y entidades débiles dependientes de una entidad fuerte.
 
 **Ejercicios:**
-*   [Ejercicios 4 y 5 — Normalización en 3FN y Modelo Relacional](src/UF02/ejercicios_4_y_5_normalizacion.md):
-    *   **Ejercicio 4:** Sistema de Vuelos (Modelo Relacional Normalizado en 3FN).
-    *   **Ejercicio 5:** Empresa de Transporte de Mercancías (herencia disjunta y total, entidad débil con `ON DELETE CASCADE`, relación N:M y script DDL en MySQL 8.4).
+*   [Ejercicio 4 — Sistema de Vuelos (Microsoft Access)](src/UF02/ejercicio4.accdb): Base de datos relacional normalizada en 3FN con relaciones implementadas en Access.
+*   [Ejercicio 5 — Empresa de Transporte de Mercancías (SQL)](src/UF02/UF02_ejercicio05_transporte.sql): Diseño conceptual E-R extendido (especialización total y disjunta en `vehiculo` y `empleado`, entidad débil `tramo` con `ON DELETE CASCADE`, relación N:M `gestion_viaje`), paso a modelo relacional en 3FN y script DDL completo en MySQL 8.4.
+*   [Ejercicio 5 — Empresa de Transporte de Mercancías (Microsoft Access)](src/UF02/ejercicio5.accdb): Implementación física y diagrama de relaciones en Access.
 
 </details>
 
@@ -116,7 +117,7 @@ Una vez definidas las estructuras, se insertan los registros iniciales respetand
     *   [Inserciones 2](src/UF03/Ejercicio2/insert2.sql) | [Inserciones 3](src/UF03/Ejercicio2/insert3.sql) | [Inserciones 4](src/UF03/Ejercicio2/insert4.sql)
     *   [Script de Nóminas](src/UF03/Ejercicio2/nómina.sql)
 *   **Ejercicio 3 — Creación de tablas, triggers e inserciones:**
-    *   [Ver carpeta del Ejercicio 3](src/UF03/Ejercicio3)
+    *   [Script de tablas, triggers e inserciones](src/UF03/Ejercicio3/Ejercicio_Crear_tablas_triggers_insertar_registros.sql)
 *   **Power Query y Datos CSV:**
     *   [Script Power Query SQL](src/UF03/PowerQuery/Power_Query.sql)
     *   Datasets: [llamadas.csv](src/UF03/PowerQuery/llamadas.csv) | [Ventas.csv](src/UF03/PowerQuery/Ventas.csv)
@@ -132,19 +133,19 @@ Una vez definidas las estructuras, se insertan los registros iniciales respetand
 ### 1. Consultas, Combinaciones, Vistas, Conjuntos, Subconsultas y Window Functions
 
 **Resumen: Lenguaje DML Avanzado en MySQL**
-El Lenguaje de Manipulación de Datos (DML) permite consultar, transformar y analizar la información almacenada. Abarca el orden lógico de ejecución de `SELECT`, filtrado avanzado (`WHERE`, `IN`, `BETWEEN`), combinaciones multitabla (`INNER JOIN`, `LEFT JOIN`, `Self Join`), vistas (`VIEW`), variables de sesión, funciones de agregación (`GROUP BY`, `HAVING`), operaciones de conjunto (`UNION`, `INTERSECT`, `EXCEPT`), subconsultas, expresiones de tabla comunes (`CTE / WITH`) y funciones de ventana (`OVER`, `RANK`).
+El Lenguaje de Manipulación de Datos (DML) permite consultar, transformar y analizar la información almacenada. Abarca el orden lógico de ejecución de `SELECT`, filtrado avanzado (`WHERE`, `IN`, `BETWEEN`), combinaciones multitabla (`INNER JOIN`, `LEFT JOIN`, `Self Join`), vistas (`VIEW`), variables de sesión, funciones de agregación (`GROUP BY`, `HAVING`, `WITH ROLLUP`), operaciones de conjunto (`UNION`, `INTERSECT`, `EXCEPT`), subconsultas, expresiones de tabla comunes (`CTE / WITH`) y funciones de ventana (`OVER`, `PARTITION BY`, `ROWS`, `RANGE`, `DENSE_RANK`).
 
 **Ejercicios:**
 *   **Bloque 1 — Consultas Iniciales:**
-    *   [Ejercicio 07](src/UF04/Ejercicio1/ejercicio07.sql)
-    *   [Ejercicio 08](src/UF04/Ejercicio1/ejercicio08.sql)
-*   **Bloque 2 — [Ejercicios 9 al 14: Consultas Avanzadas SQL](src/UF04/ejercicios_9_al_14_consultas_sql.md):**
+    *   [Ejercicio 07 (`nomina`)](src/UF04/Ejercicio1/ejercicio07.sql)
+    *   [Ejercicio 08 (`jardineria`)](src/UF04/Ejercicio1/ejercicio08.sql)
+*   **Bloque 2 — [Ejercicios 9 al 14: Consultas Avanzadas SQL](src/UF04/Ejercicio1/UF04_Ejercicios_9_al_14_Consultas_SQL.md):**
     *   **Ejercicio 9:** Consultas Multitabla (`JOIN` en `nomina` y `jardineria`).
-    *   **Ejercicio 10:** Vistas, creación de tablas a partir de vistas y variables de sesión (`jardineria`).
-    *   **Ejercicio 11:** Consultas de datos agrupados (`GROUP BY` y `HAVING` en `nomina`).
+    *   **Ejercicio 10:** Vistas, creación de tablas a partir de vistas y variables de sesión (`jardineria` y `nomina`).
+    *   **Ejercicio 11:** Consultas de datos agrupados (`GROUP BY` y `HAVING` en `nomina` y `jardineria`).
     *   **Ejercicio 12:** Operaciones de conjunto (`UNION`, `EXCEPT` e `INTERSECT` en `jardineria`).
-    *   **Ejercicio 13:** Subconsultas (`ALL`, `NOT IN`, `NOT EXISTS`) y CTE (`WITH` en `jardineria`).
-    *   **Ejercicio 14:** Window Functions (`RANK() OVER` y `AVG() OVER` en `nomina`).
+    *   **Ejercicio 13:** Subconsultas (`ALL`, `ANY`, `IN`, `NOT IN`, `EXISTS`, `NOT EXISTS`) y CTE (`WITH` en `jardineria`).
+    *   **Ejercicio 14:** Window Functions (`AVG() OVER`, acumulados `ROWS` y `RANGE`, media móvil, vista `view_producto_gama` y `DENSE_RANK()` en `jardineria`).
 
 </details>
 
@@ -165,9 +166,14 @@ Programación directa dentro del motor de base de datos para encapsular reglas d
 *   **Eventos y Gestión de Usuarios:** Programación de tareas automáticas (`EVENTS`) y control de privilegios (`CREATE USER`, `GRANT`, `REVOKE`).
 
 **Ejercicios:**
-*   [Ejercicios 15 y 16 — Funciones UDF y Stored Procedures](src/UF05/ejercicios_15_y_16_udf_stored_procedures.md):
-    *   **Ejercicio 15:** Función UDF `nombre_resumido` y Stored Procedure `empleados_departamento` (`nomina`).
-    *   **Ejercicio 16:** Stored Procedures `cliente_mayor_credito` (`jardineria`) y `bono_aniversarios` junto con la vista `bonos_del_mes` (`nomina`).
+*   [Ejercicios 15 y 16 — Funciones UDF y Stored Procedures](src/UF05/UF05_Ejercicios_15_y_16_UDF_Stored_Procedures.md):
+    *   **Ejercicio 15:** Funciones UDF `nombre_resumido` y `fx_bonos_mes`, vista `vista_bonos_del_mes` (`nomina`) y procedimiento `sp_mayor_limite_credito(IN lc)` (`jardineria`).
+    *   **Ejercicio 16 (DOCX):** Procedimientos `sp_mayor_lc` (`jardineria`) y `sp_actualizar_bonos_mes` junto con el campo `bono` y la vista `vista_bonos_del_mes` (`nomina`).
+*   [Ejercicio 16 (PDF) — Estructuras de Control y Bucles](src/UF05/UF05_ejercicio16_estructuras_control.sql): Procedimientos con `IF/ELSEIF/ELSE` (`sp_empleados_departamento`, `sp_clasificar_stock_producto`), `CASE` (`sp_evaluar_cliente_pagos`) y generación de calendario con `REPEAT`, `WHILE` y `LOOP` + tabla temporal `fechas_sin_pedidos`.
+*   [Ejercicio 17 — Cursores y Manejador NOT FOUND](src/UF05/UF05_ejercicio17_cursor_bonificaciones.sql): Procedimiento `sp_calcular_bonificaciones_empleados` para cálculo escalonado de bonificaciones por empleado (`jardineria`).
+*   [Ejercicio 18 — Transacciones y Control de Errores](src/UF05/UF05_ejercicio18_transacciones_rollback.sql): Procedimiento `sp_insertar_pago_simple` con `SQLEXCEPTION`, `START TRANSACTION`, `COMMIT` y `ROLLBACK` (`jardineria`).
+*   [Ejercicio 19 — Gestión de Usuarios y Privilegios](src/UF05/UF05_ejercicio19_gestion_usuarios.sql): Creación y verificación de permisos para `lector_jardineria` y `gestor_ventas_jardineria` en MySQL 8.x (`jardineria`).
+*   [Ejercicio 20 — Eventos Programados](src/UF05/UF05_ejercicio20_eventos.sql): Activación de `event_scheduler`, eventos únicos (`AT`) y recurrentes (`EVERY`, `STARTS`/`ENDS`), consulta en `INFORMATION_SCHEMA.EVENTS` y ciclo de vida (`tienda_eventos`).
 
 </details>
 
@@ -187,9 +193,9 @@ Desarrollo integral de un sistema de fichaje y gestión de horarios aplicando to
 **Documentación y Diseño:**
 *   📄 [01. Introducción y Diseño E-R](src/proyecto_final/01_introduccion_y_diseno_er.md)
 *   📄 [02. Modelo Relacional en 3FN](src/proyecto_final/02_modelo_relacional_3fn.md)
-*   🌐 [04. Documentación técnica de Triggers y Stored Procedures](src/proyecto_final/) *(ver archivo `04_...html` en la carpeta)*
+*   🌐 [04. Documentación técnica de Triggers y Stored Procedures](src/proyecto_final/04_documentacion_tecnica_triggers_sp_udf.html)
 *   📄 [05. Comparativa y Arquitectura](src/proyecto_final/05_comparativa_y_arquitectura.md)
-*   📝 [10. Mejoras y Argumentación para la Exposición](src/proyecto_final/) *(ver archivo `10_...` en la carpeta)*
+*   📝 [10. Mejoras y Argumentación para la Exposición](src/proyecto_final/10_mejoras_y_argumentacion_exposicion_sql.txt)
 
 **Implementación, Scripts y Herramientas:**
 *   🗄️ [03. Script Principal MySQL (`03_sistema_horarios_pro.sql`)](src/proyecto_final/03_sistema_horarios_pro.sql)
